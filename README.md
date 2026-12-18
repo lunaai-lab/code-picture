@@ -2,13 +2,12 @@
 
 Give reviewers a picture of a change before they read the diff.
 
-CodePicture turns a repository, and a pull request against it, into a diagram that
-shows which components exist, how they call each other, and which of them the PR
-touches. The goal is to answer "what does this code do and what else does it affect?"
-in seconds instead of minutes of scrolling.
+CodePicture turns a pull request into a diagram that shows which functions it adds,
+changes, or deletes, who calls them, and what they call. The goal is to answer
+"what does this change touch?" in seconds instead of minutes of scrolling.
 
-> **Status:** design stage. Nothing is implemented yet. This README is the spec;
-> open an issue or comment on the PR to change it.
+> **Status:** spec agreed, nothing implemented yet. Key decisions are recorded in
+> [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md).
 
 ## Problem
 
@@ -16,43 +15,79 @@ in seconds instead of minutes of scrolling.
 - It is hard to see the blast radius of a change: who calls the function that changed?
 - Large PRs get rubber-stamped because the cost of understanding them is too high.
 
-## Goals (v0)
+## Users
 
-1. **Repo map:** a module-level dependency graph of a Python repository.
-2. **Call graph:** a function/class-level view inside the modules that matter.
-3. **PR overlay:** highlight the functions a PR adds, changes, or deletes, plus their
-   direct callers and callees (one hop).
-4. **Zero-setup viewing:** output renders natively on GitHub, so reviewers need no extra tool.
-
-## Non-goals (v0)
-
-- Languages other than Python (planned later, see Roadmap).
-- Runtime tracing or dynamic dispatch resolution. v0 is static analysis only.
-- A hosted service or web UI.
-- Perfect call resolution. Best effort is acceptable if it is clearly labelled.
-
-## Users and use cases
+v0 targets **Luna.AI Lab's internal Python repositories** only. Open-source and fork
+PRs are out of scope until the internal pilot succeeds.
 
 | User | Wants to | CodePicture gives |
 |------|----------|-------------------|
 | Reviewer | Understand a PR quickly | PR overlay diagram in a PR comment |
-| Approver / lead | Judge risk before merging | Count and list of impacted callers |
-| New contributor | Learn the codebase layout | Repo map |
+| Approver / lead | Judge risk before merging | Impacted callers, plus an unresolved-call count |
+| New contributor | Learn the layout | Repo map (byproduct of the same graph) |
 
-## Inputs
+## Success criteria
 
-- **Repository:** a local path (checked-out working tree).
-- **PR / diff (optional):** either a base and head git ref (`--base main --head HEAD`),
-  or a unified diff file. GitHub PR numbers come later via the Action.
+Qualitative, but captured on purpose:
 
-## Outputs
+- Every diagram comment ends with a prompt: react 👍 / 👎 and reply "what was missing?".
+- After **10 to 20 reviewed PRs** on the pilot repo, review the reactions and replies and
+  decide: continue, change course, or stop.
+- Pilot repo: **Prompt-suite**, plus small synthetic fixture repos for snapshot tests.
 
-- **Mermaid** (`.md` / `.mmd`): default. GitHub renders Mermaid code blocks in
-  Markdown, issues, and PR comments ([GitHub docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)).
-- **JSON graph:** nodes and edges, for other tools and for tests.
-- **Graphviz DOT / SVG (later):** for graphs too large for Mermaid to stay readable.
+## Scope
 
-Example of the intended PR overlay:
+### v0.1 (first release)
+
+1. **PR overlay** (`codepicture diff`): changed, added, and deleted functions plus one hop
+   of callers and callees.
+2. **Repo map** (`codepicture map`): module-level graph, built from the same analysis.
+3. **Outputs:** Mermaid and HTML.
+4. **Styles:** `clean` and `sketch`.
+5. **GitHub Action:** posts one sticky comment per PR.
+
+### v0.2
+
+- Rendered files: **SVG, PNG, PDF** through an optional extra (`pip install codepicture[render]`).
+
+### Later
+
+- Type-aware call resolution (Jedi or Pyright) if feedback shows missing edges.
+- More languages via [tree-sitter](https://tree-sitter.github.io/tree-sitter/).
+- Per-commit views inside a PR.
+
+### Non-goals (v0)
+
+- Languages other than Python.
+- Fork PRs and public open-source repos.
+- Runtime tracing or dynamic dispatch resolution.
+- A hosted service or web UI.
+- JPEG output (compression blurs thin lines and text, so PNG is used instead).
+
+## How it works
+
+1. **Collect files:** walk the repo, respect `.gitignore`, skip tests and vendored code by flag.
+2. **Parse both sides:** parse **base and head** with Python's stdlib
+   [`ast`](https://docs.python.org/3/library/ast.html). Added and changed code comes from
+   head, deleted code from base, so callers of deleted functions stay visible.
+   Code is only parsed, never imported or executed.
+3. **Resolve calls:**
+   - Direct names and imports resolve to definitions in the repo (solid edges).
+   - Method calls whose receiver type is unknown (`self.repo.save()`) are matched by method
+     name **only if that name is unique in the repo**. These are drawn as **dashed
+     "likely" edges**.
+   - Everything else is unresolved and counted in a footer, for example
+     "14 calls unresolved". Never guess silently.
+4. **Diff mapping:** `git diff base...head`, map changed line ranges to the enclosing
+   function or class using AST line numbers.
+5. **Select:** changed nodes plus one hop of callers and callees at function level.
+   Everything else is collapsed to module boxes. Cap: **40 nodes** (configurable).
+6. **Overflow:** nodes past the cap collapse into module boxes and are listed in a
+   folded `<details>` table under the diagram. If the comment would exceed GitHub's
+   65,536-character limit, post a summary table only.
+7. **Render:** Mermaid text, HTML, and (v0.2) SVG, PNG, PDF.
+
+Example PR overlay:
 
 ```mermaid
 flowchart LR
@@ -61,69 +96,91 @@ flowchart LR
     calc_total --> tax_rate:::added
   end
   submit_order["checkout.submit_order"] --> calc_total
-  invoice_view["api.invoice_view"] --> calc_total
+  invoice_view["api.invoice_view"] -.likely.-> calc_total
   classDef changed fill:#ffe08a,stroke:#b58900
   classDef added fill:#b7eb8f,stroke:#389e0d
 ```
 
-## How it works
+## Outputs and styles
 
-1. **Collect files:** walk the repo, respect `.gitignore`, skip tests and vendored code by flag.
-2. **Parse:** use Python's built-in [`ast`](https://docs.python.org/3/library/ast.html)
-   module to collect modules, classes, functions, imports, and call sites.
-3. **Resolve:** map imports and call names to definitions inside the repo.
-   Unresolved calls (external libraries, dynamic attributes) are dropped or grouped.
-4. **Diff mapping:** run `git diff base...head`, take changed line ranges, and map
-   them to the enclosing function or class using AST line numbers.
-5. **Select:** keep changed nodes plus one hop of callers and callees, with a node cap
-   so the diagram stays readable. Collapse the rest to module level.
-6. **Render:** emit Mermaid (and JSON).
+| Format | Release | How |
+|--------|---------|-----|
+| Mermaid (`.mmd` / Markdown) | v0.1 | Pure Python. Renders natively on GitHub ([docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)). |
+| HTML | v0.1 | Single page that renders the Mermaid with mermaid.js. |
+| SVG, PNG, PDF | v0.2 | `codepicture[render]`, which uses mermaid-cli (Node plus headless Chromium). |
+
+| Style | Effect |
+|-------|--------|
+| `clean` (default) | Standard Mermaid look |
+| `sketch` | Hand-drawn look via Mermaid's `look: handDrawn` option ([config](https://mermaid.js.org/config/setup/interfaces/mermaid.MermaidConfig.html), Mermaid v11+) |
+
+> **To verify:** GitHub's inline Mermaid renderer may not apply `sketch`. HTML and
+> rendered files will.
 
 ## Interfaces
 
-CLI (planned):
+### CLI
 
 ```bash
-codepicture map  PATH                       # repo/module map
 codepicture diff PATH --base main --head HEAD   # PR overlay
-  --format mermaid|json   --max-nodes 40   --depth 1
+codepicture map  PATH                           # repo map
+
+  --format mermaid|html            # v0.2 adds svg|png|pdf; repeatable
+  --style  clean|sketch
+  --max-nodes 40
+  --depth 1
+  --out DIR
 ```
 
-GitHub Action (planned, after the CLI): run on `pull_request`, post or update a single
-comment with the PR overlay diagram.
+### Configuration
+
+`pyproject.toml` in the analysed repo. CLI flags override it.
+
+```toml
+[tool.codepicture]
+formats   = ["mermaid", "html"]
+style     = "clean"        # or "sketch"
+max_nodes = 40
+depth     = 1
+exclude   = ["tests/**", "vendor/**"]
+```
+
+### GitHub Action
+
+- **Trigger:** `pull_request` on every PR that touches `*.py` files (path filter).
+- **Permissions:** `contents: read`, `pull-requests: write`. Never `pull_request_target`
+  ([why](https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/)).
+- **Comment:** one sticky comment, updated on each push. It contains the inline Mermaid
+  diagram, the unresolved-call footer, the feedback prompt, and a link to a **workflow
+  artifact** with the configured files (HTML now, SVG, PNG, PDF in v0.2).
 
 ## Tech choices
 
 | Choice | Pick | Why | Trade-off |
 |--------|------|-----|-----------|
-| Language | Python 3.11+ | Matches the repo setup; `ast` is in the stdlib | Slower than a compiled tool on huge repos |
-| Parser | stdlib `ast` | No dependencies, exact for Python | Python only; later languages need [tree-sitter](https://tree-sitter.github.io/tree-sitter/) |
-| Output | Mermaid first | Renders on GitHub with no setup | Gets cluttered past a few dozen nodes, so we cap and collapse |
+| Language | Python 3.11+ | `ast` is in the stdlib | Slower than compiled tools on huge repos |
+| Parser | stdlib `ast` | No dependencies, exact syntax | Can't infer receiver types; see dashed edges |
+| Core deps | None | Easy install in any CI | Rendering lives in an optional extra |
+| Rendering | mermaid-cli (v0.2, optional) | Same engine as GitHub | Needs Node plus Chromium, roughly +1 min per run |
 | Packaging | `pyproject.toml`, CLI entry point | Standard, pip-installable | None notable |
-| Tests | pytest with small fixture repos | Deterministic graph snapshots | Fixtures need upkeep |
+| Tests | pytest with fixture repos | Deterministic graph snapshots | Fixtures need upkeep |
 
-## Known risks and edge cases
+## Known risks
 
-- **Dynamic Python:** `getattr`, decorators, monkey-patching, and duck typing make calls
-  unresolvable statically. Mark these edges as "unresolved" rather than guessing.
-- **Big PRs / big repos:** diagrams become unreadable. Mitigate with node caps,
-  module-level collapsing, and a summary table of the overflow.
-- **Renames and moves:** git rename detection may miss heavy edits; treat as delete + add.
-- **Security in the Action:** PRs from forks must not get write tokens. Use the
-  `pull_request` event (read-only for forks) and only comment where allowed.
+- **Missing edges:** a missing caller is worse than no diagram, because "2 callers" reads as
+  "safe". Mitigation: dashed likely edges plus an explicit unresolved count.
+- **Dynamic Python:** `getattr`, decorators, monkey-patching. Counted as unresolved.
+- **Big PRs:** node cap, module collapsing, `<details>` table, summary-only fallback.
+- **Renames and moves:** git rename detection may miss heavy edits; treated as delete plus add.
+- **Render dependency weight:** kept out of the core and v0.1 on purpose.
 
 ## Roadmap
 
-1. **v0.1:** CLI `map` for Python, Mermaid + JSON output, tests.
-2. **v0.2:** CLI `diff` with PR overlay and one-hop impact.
-3. **v0.3:** GitHub Action that comments the diagram on PRs.
-4. **Later:** more languages via tree-sitter, SVG output, per-commit views within a PR.
-
-## Open questions
-
-- Which repos should we test on first (an internal Luna.AI Lab repo, or a known open-source one)?
-- Should the Action comment on every PR, or only when asked (label or command)?
-- Is module-level or function-level the better default view for reviewers?
+1. **v0.1:** `diff` and `map` CLI, Mermaid and HTML, `clean` and `sketch`, sticky-comment
+   Action, pilot on Prompt-suite.
+2. **Pilot review:** after 10 to 20 PRs, decide based on feedback.
+3. **v0.2:** SVG, PNG, PDF through `codepicture[render]`.
+4. **Later:** type-aware resolution, more languages, per-commit views.
 
 ## License
 

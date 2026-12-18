@@ -43,7 +43,7 @@ Qualitative, but captured on purpose:
    of callers and callees.
 2. **Repo map** (`codepicture map`): module-level graph, built from the same analysis.
 3. **Outputs:** Mermaid and HTML.
-4. **Styles:** `clean` and `sketch`.
+4. **Styles:** `clean` and `sketch` (`sketch` applies to HTML and files; PR comments are always `clean`).
 5. **GitHub Action:** posts one sticky comment per PR.
 
 ### v0.2
@@ -130,8 +130,8 @@ flowchart LR
 | `clean` (default) | Standard Mermaid look |
 | `sketch` | Hand-drawn look via Mermaid's `look: handDrawn` option ([config](https://mermaid.js.org/config/setup/interfaces/mermaid.MermaidConfig.html), Mermaid v11+) |
 
-> **To verify:** GitHub's inline Mermaid renderer may not apply `sketch`. HTML and
-> rendered files will.
+`style` applies to the HTML and rendered files only. The inline diagram in the PR comment
+always uses `clean`, so it looks the same everywhere GitHub renders Mermaid.
 
 ## Interfaces
 

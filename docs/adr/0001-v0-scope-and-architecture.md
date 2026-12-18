@@ -58,7 +58,8 @@ Mermaid to image files needs Node and headless Chromium (mermaid-cli).
 
 - v0.1: Mermaid and HTML only. The Python is dependency-free; the HTML bundles a pinned
   mermaid.js as package data so it works offline. Styles `clean` and `sketch` (Mermaid
-  `look: handDrawn`).
+  `look: handDrawn`). `sketch` applies to HTML and rendered files only; the inline PR
+  comment always uses `clean`.
 - v0.2: SVG, PNG, PDF through the optional extra `codepicture[render]`. pip cannot install
   mermaid-cli (an npm package), so the extra also requires Node and mermaid-cli on PATH.
 - PNG replaces JPEG, because JPEG compression blurs line diagrams.
@@ -68,5 +69,4 @@ Mermaid to image files needs Node and headless Chromium (mermaid-cli).
 - Config lives in `[tool.codepicture]` in `pyproject.toml`; CLI flags override it.
 
 **Consequences:** the core stays dependency-free and fast. Users who want image files
-install the extra and accept roughly one extra minute per Action run. Open item: verify
-whether GitHub's inline renderer applies the `sketch` look.
+install the extra and accept roughly one extra minute per Action run.

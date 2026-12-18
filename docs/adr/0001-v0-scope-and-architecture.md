@@ -32,17 +32,19 @@ caller can make a risky change look safe.
 engine (Jedi or Pyright).
 
 **Decision:** `ast` plus matching by method name when that name is unique in the repo.
-These edges are drawn dashed and labelled "likely". All other unresolved calls are
-counted in a footer. Base and head are both parsed so deletions are visible.
+These edges are drawn dashed and labelled "likely". Names that are also builtin or common
+stdlib methods (`append`, `get`, `update`, ...) are never name-matched, to avoid false
+edges. All other unresolved calls are counted in a footer. Base and head are both parsed so deletions are visible.
 
 **Consequences:** no dependencies and no silent guessing. If pilot feedback shows missing
 edges, the upgrade path is Jedi or Pyright.
 
 ## Decision 3: least-privilege Action
 
-**Decision:** trigger on `pull_request` (PRs touching `*.py`), with `contents: read` and
+**Decision:** trigger on `pull_request` with `paths: ['**.py']`, with `contents: read` and
 `pull-requests: write`. Never use `pull_request_target`. Code is parsed, never imported or
-executed.
+executed. Checkout uses `fetch-depth: 0` and the explicit base and head SHAs, and a
+per-PR `concurrency` group prevents comment races.
 
 **Consequences:** small attack surface. Fork PRs get no comment, which is acceptable
 because v0 is internal only.
@@ -54,14 +56,17 @@ Mermaid to image files needs Node and headless Chromium (mermaid-cli).
 
 **Decision:**
 
-- v0.1: Mermaid and HTML only, both pure Python. Styles `clean` and `sketch` (Mermaid
-  `look: handDrawn`).
-- v0.2: SVG, PNG, PDF through the optional extra `codepicture[render]`.
+- v0.1: Mermaid and HTML only. The Python is dependency-free; the HTML bundles a pinned
+  mermaid.js as package data so it works offline. Styles `clean` and `sketch` (Mermaid
+  `look: handDrawn`). `sketch` applies to HTML and rendered files only; the inline PR
+  comment always uses `clean`.
+- v0.2: SVG, PNG, PDF through the optional extra `codepicture[render]`. pip cannot install
+  mermaid-cli (an npm package), so the extra also requires Node and mermaid-cli on PATH.
 - PNG replaces JPEG, because JPEG compression blurs line diagrams.
 - The Action keeps the diagram inline as Mermaid and links to a workflow artifact for files,
-  since the comment API cannot upload images.
+  since the comment API cannot upload images. The interactive HTML is a download, because
+  GitHub's artifact preview does not run JS.
 - Config lives in `[tool.codepicture]` in `pyproject.toml`; CLI flags override it.
 
 **Consequences:** the core stays dependency-free and fast. Users who want image files
-install the extra and accept roughly one extra minute per Action run. Open item: verify
-whether GitHub's inline renderer applies the `sketch` look.
+install the extra and accept roughly one extra minute per Action run.

@@ -1,7 +1,7 @@
 name: CI
 
 # One pipeline for pull requests and main (modelled on Prompt-suite):
-#   test / lint / security / release-dry-run -> validate -> release
+#   test / lint / security / release-dry-run -> validate -> release -> pages (site)
 # `validate` is the single required status check for main (see .github/rulesets/main.json).
 # On push to main every job must run and pass; only then does `release` run. It publishes
 # only when src/codepicture/__init__.py carries an X.Y.Z version that has no tag yet.
@@ -86,6 +86,8 @@ jobs:
         run: python3 -I .github/scripts/check_workflows.py .github/workflows
       - name: Red-flag scan (eval/exec, pickle, os.system, shell=True, ctypes, blobs, hosts, credential paths)
         run: python3 -I .github/scripts/redflag_scan.py .
+      - name: Site check (docs/ anchors, no remote resources, no placeholders)
+        run: python3 -I .github/scripts/check_site.py docs
       - name: Guard unit tests
         run: python3 -I -m unittest discover -s .github/scripts -p 'test_*.py' -v
       - name: Install hash-locked CI tools
@@ -152,3 +154,45 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       publish: true
+
+  # Publish the project site (docs/index.html + logo.svg) after validated main changes.
+  # Also runs on a manual CI run of main. Needs Settings > Pages > Source = "GitHub Actions".
+  # Only the files named here are published; ADRs and other docs stay in the repo.
+  pages:
+    needs: [validate, release]
+    if: >-
+      !cancelled()
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main'
+      && needs.validate.result == 'success'
+      && (needs.release.result == 'success' || needs.release.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build site
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          # Keep in step with SITE_FILES in .github/scripts/check_site.py.
+          cp docs/index.html docs/logo.svg _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # actions/configure-pages@v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # actions/upload-pages-artifact@v5.0.0
+        with:
+          path: _site
+          # One name per run attempt: a re-run must not leave two artifacts with the same name.
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # actions/deploy-pages@v5.0.1
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}

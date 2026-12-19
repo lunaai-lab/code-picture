@@ -26,3 +26,4 @@ First release: the `codepicture` CLI for Python repositories.
 - Config in `[tool.codepicture]`; CLI flags override it.
 - CI/CD pipeline: lint, type check, tests with coverage, security guards, build, and
   GitHub Releases on version bumps.
+- Project site in `docs/`, published to GitHub Pages from `main` by the CI `pages` job.

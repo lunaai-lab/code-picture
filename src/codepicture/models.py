@@ -53,6 +53,7 @@ class Symbol:
     start_line: int
     end_line: int
     class_id: str | None = None
+    signature: str = ""
 
     @property
     def label(self) -> str:
@@ -79,6 +80,7 @@ class CallSite:
     parts: tuple[str, ...]
     line: int
     text: str
+    args: str = ""
 
     @property
     def method(self) -> str:
@@ -136,6 +138,7 @@ class Graph:
     modules: dict[str, ModuleInfo] = field(default_factory=dict)
     symbols: dict[str, Symbol] = field(default_factory=dict)
     edges: dict[Edge, int] = field(default_factory=dict)
+    edge_args: dict[Edge, list[tuple[int, str]]] = field(default_factory=dict)
     unresolved: list[Unresolved] = field(default_factory=list)
     module_imports: set[tuple[str, str]] = field(default_factory=set)
     skipped: list[str] = field(default_factory=list)
@@ -176,6 +179,7 @@ class ViewEdge:
     source: str
     target: str
     kind: EdgeKind
+    label: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

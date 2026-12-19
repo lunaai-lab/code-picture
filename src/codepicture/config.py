@@ -28,6 +28,7 @@ class Config:
     src_roots: tuple[str, ...] = ()
     base: str = ""
     untracked: bool = True
+    edge_labels: bool = True
     formats_from_cli: bool = field(default=False, compare=False)
 
     def with_overrides(self, **overrides: Any) -> Config:
@@ -104,6 +105,7 @@ def config_from_mapping(section: dict[str, Any]) -> Config:
         "src_roots",
         "base",
         "untracked",
+        "edge_labels",
     }
     unknown = sorted(set(section) - known)
     if unknown:
@@ -120,10 +122,11 @@ def config_from_mapping(section: dict[str, Any]) -> Config:
     for key in ("style", "base"):
         if key in section:
             values[key] = _expect_str(key, section[key])
-    if "untracked" in section:
-        if not isinstance(section["untracked"], bool):
-            raise ConfigError("[tool.codepicture] untracked must be true or false")
-        values["untracked"] = section["untracked"]
+    for key in ("untracked", "edge_labels"):
+        if key in section:
+            if not isinstance(section[key], bool):
+                raise ConfigError(f"[tool.codepicture] {key} must be true or false")
+            values[key] = section[key]
     if "src_roots" in values:
         values["src_roots"] = tuple(root.strip("/") for root in values["src_roots"])
     config = Config(**values)

@@ -297,6 +297,7 @@ def build_graph(
             if outcome.kind == "edge" and outcome.target != call.caller:
                 edge = Edge(call.caller, outcome.target, outcome.edge)
                 graph.edges[edge] = graph.edges.get(edge, 0) + 1
+                graph.edge_args.setdefault(edge, []).append((call.line, call.args))
             elif outcome.kind == "unresolved":
                 graph.unresolved.append(Unresolved(call, info.path, outcome.reason))
         for imported in info.imported_modules:

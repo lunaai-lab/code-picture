@@ -119,6 +119,7 @@ def build_diff_graph(
         modules=dict(head.modules),
         symbols=dict(head.symbols),
         edges=dict(head.edges),
+        edge_args=dict(head.edge_args),
     )
     for sid in deleted:
         merged.symbols[sid] = base.symbols[sid]
@@ -128,6 +129,7 @@ def build_diff_graph(
         ):
             key = Edge(edge.source, edge.target, edge.kind)
             merged.edges[key] = max(merged.edges.get(key, 0), count)
+            merged.edge_args.setdefault(key, base.edge_args.get(edge, []))
     skipped = sorted(set(head.skipped) | (set(base.skipped) & changed_paths))
     return DiffGraph(
         graph=merged,

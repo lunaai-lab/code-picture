@@ -50,6 +50,11 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="ignore new untracked .py files (WORKTREE and map)",
     )
+    parser.add_argument(
+        "--no-edge-labels",
+        action="store_true",
+        help="hide call arguments and signatures on edges",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -92,10 +97,10 @@ def _write_stdout(text: str) -> None:
         sys.stdout.write(text)
 
 
-def _render(view: View, fmt: str, style: str) -> str:
+def _render(view: View, fmt: str, config: Config) -> str:
     if fmt == "html":
-        return render_html(view, style)
-    return render_mermaid(view, style)
+        return render_html(view, config.style, labels=config.edge_labels)
+    return render_mermaid(view, config.style, labels=config.edge_labels)
 
 
 def _summary(view: View) -> str:
@@ -110,7 +115,7 @@ def _emit(view: View, config: Config, args: argparse.Namespace) -> int:
         if len(formats) > 1:
             print("codepicture: error: more than one --format needs --out DIR", file=sys.stderr)
             return 2
-        _write_stdout(_render(view, formats[0], config.style))
+        _write_stdout(_render(view, formats[0], config))
         return 0
     formats = config.formats
     if args.open and "html" not in formats:
@@ -121,7 +126,7 @@ def _emit(view: View, config: Config, args: argparse.Namespace) -> int:
     written: list[Path] = []
     for fmt in formats:
         target = out_dir / f"{view.kind}.{_EXTENSIONS[fmt]}"
-        target.write_text(_render(view, fmt, config.style), encoding="utf-8", newline="\n")
+        target.write_text(_render(view, fmt, config), encoding="utf-8", newline="\n")
         written.append(target)
     print(f"codepicture: wrote {', '.join(str(path) for path in written)}", file=sys.stderr)
     print(f"codepicture: {_summary(view)}", file=sys.stderr)
@@ -145,6 +150,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_nodes=args.max_nodes,
             depth=getattr(args, "depth", None),
             untracked=False if args.no_untracked else None,
+            edge_labels=False if args.no_edge_labels else None,
         )
         if args.command == "diff":
             view = analyse_diff(repo, config, args.base, args.head)

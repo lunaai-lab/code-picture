@@ -60,6 +60,11 @@ def _legend(view: View) -> str:
     items.append('<span class="swatch collapsed"></span>collapsed')
     items.append('<span class="line solid"></span>call')
     items.append('<span class="line dashed"></span>likely (matched by unique method name)')
+    if view.kind == "diff":
+        items.append(
+            "edge label: arguments at the call site, then the callee's signature; "
+            "<code>~</code> marks a return type inferred from return statements"
+        )
     if view.kind == "map":
         items.append('<span class="line dotted"></span>import only')
     return "".join(f"<li>{item}</li>" for item in items)
@@ -97,9 +102,16 @@ def _unresolved_table(view: View) -> str:
     )
 
 
-def render_html(view: View, style: str = "clean") -> str:
-    diagram = render_mermaid(view, "clean", comments=False)
-    data = {"diagram": diagram, "style": style}
+def render_html(view: View, style: str = "clean", *, labels: bool = True) -> str:
+    diagram = render_mermaid(view, "clean", comments=False, labels=labels)
+    data = {
+        "diagrams": {
+            "on": render_mermaid(view, "clean", comments=False, labels=True),
+            "off": render_mermaid(view, "clean", comments=False, labels=False),
+        },
+        "labels": labels,
+        "style": style,
+    }
     footer = "".join(f"<li>{escape(line)}</li>" for line in view.footer_lines())
     swatches = "\n".join(
         f".swatch.{name} {{ {_swatch_css(css)} }}" for name, css in CLASS_DEFS.items()
@@ -190,6 +202,7 @@ pre { white-space: pre-wrap; background: var(--bg); padding: 8px; border-radius:
       title="Enter jumps to the next match">
     <span id="search-count" aria-live="polite"></span>
     <button id="style-toggle" type="button" title="Switch between clean and sketch">Style</button>
+    <button id="labels-toggle" type="button" title="Show or hide call arguments and signatures on edges">Labels</button>
     <button id="theme-toggle" type="button" title="Switch light and dark">Dark</button>
   </div>
 </header>
@@ -224,6 +237,8 @@ _APP_JS = r"""
   var searchCount = document.getElementById("search-count");
   var styleButton = document.getElementById("style-toggle");
   var themeButton = document.getElementById("theme-toggle");
+  var labelsButton = document.getElementById("labels-toggle");
+  var labels = !!data.labels;
   var MIN = 0.1, MAX = 8, STEP = 1.25;
   var state = { scale: 1, x: 0, y: 0, w: 0, h: 0 };
   var look = data.style === "sketch" ? "handDrawn" : "classic";
@@ -272,6 +287,7 @@ _APP_JS = r"""
     status.className = "";
     styleButton.textContent = "Style: " + (look === "handDrawn" ? "sketch" : "clean");
     themeButton.textContent = theme === "dark" ? "Light" : "Dark";
+    labelsButton.textContent = "Labels: " + (labels ? "on" : "off");
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: "strict",
@@ -281,7 +297,7 @@ _APP_JS = r"""
       maxEdges: 20000,
       flowchart: { useMaxWidth: false }
     });
-    return mermaid.render("cp-svg-" + renders, data.diagram).then(function (out) {
+    return mermaid.render("cp-svg-" + renders, labels ? data.diagrams.on : data.diagrams.off).then(function (out) {
       canvas.innerHTML = out.svg;
       var svg = canvas.querySelector("svg");
       var box = svg.viewBox && svg.viewBox.baseVal;
@@ -336,6 +352,10 @@ _APP_JS = r"""
   document.getElementById("zoom-reset").addEventListener("click", actualSize);
   styleButton.addEventListener("click", function () {
     look = look === "handDrawn" ? "classic" : "handDrawn";
+    render();
+  });
+  labelsButton.addEventListener("click", function () {
+    labels = !labels;
     render();
   });
   themeButton.addEventListener("click", function () {

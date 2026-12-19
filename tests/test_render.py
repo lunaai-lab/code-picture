@@ -38,7 +38,16 @@ def sample_view() -> View:
         ],
         edges=[
             ViewEdge("billing.calc", "billing.tax", EdgeKind.SOLID),
-            ViewEdge("api.view", "billing.calc", EdgeKind.LIKELY),
+            ViewEdge(
+                "api.view",
+                "billing.calc",
+                EdgeKind.LIKELY,
+                (
+                    "cart.items, rate=0.2, note='a long argument list'",
+                    "(items: list[Item]) → Decimal",
+                ),
+            ),
+            ViewEdge("billing.calc", "billing.old", EdgeKind.SOLID, ("no args", "() → ~int")),
             ViewEdge("box:api", "billing.old", EdgeKind.SOLID),
         ],
         overflow=[
@@ -66,7 +75,8 @@ flowchart LR
     n2["old()"]:::deleted
   end
   n0 --> n1
-  n3 -. likely .-> n0
+  n3 -.->|"likely<br>cart.items, rate=0.2, note='a long ar...<br>(items: list[Item]) → Decimal"| n0
+  n0 -->|"no args<br>() → ~int"| n2
   n4 --> n2
   classDef added fill:#d9f7be,stroke:#389e0d,color:#135200
   classDef changed fill:#fff1b8,stroke:#d48806,color:#613400
@@ -117,8 +127,14 @@ def test_html_is_self_contained_and_escaped() -> None:
     assert data is not None
     payload = json.loads(data.group(1))
     assert payload["style"] == "sketch"
-    assert payload["diagram"].startswith("flowchart LR")  # style applied at render time
-    assert "\\u003c" in data.group(1) or "<" not in payload["diagram"]
+    assert payload["labels"] is True
+    assert payload["diagrams"]["on"].startswith("flowchart LR")  # style applied at render time
+    assert '|"likely<br>' in payload["diagrams"]["on"]
+    assert "|" not in payload["diagrams"]["off"]
+    no_labels = render_mermaid(sample_view(), comments=False, labels=False)
+    assert "n3 -. likely .-> n0" in no_labels
+    assert "\\u003c" in data.group(1)
+    assert 'id="labels-toggle"' in page
     assert f"Mermaid {MERMAID_VERSION}" in page
     for control in ('id="zoom-in"', 'id="zoom-out"', 'id="zoom-fit"', 'id="zoom-reset"'):
         assert control in page

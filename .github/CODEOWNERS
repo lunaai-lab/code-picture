@@ -1,0 +1,10 @@
+# Owners are requested as reviewers on changes to these paths. No approval is required
+# (solo flow; see docs/ci.md). Change this file with the paths it protects.
+.github/workflows/      @emrekaplan
+.github/scripts/        @emrekaplan
+.github/security/       @emrekaplan
+.github/semgrep/        @emrekaplan
+.github/rulesets/       @emrekaplan
+.github/dependabot.yml  @emrekaplan
+.github/CODEOWNERS      @emrekaplan
+pyproject.toml          @emrekaplan

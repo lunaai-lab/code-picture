@@ -272,6 +272,11 @@ untracked      = true           # WORKTREE: include new untracked .py files
 5. **v0.4:** SVG, PNG, PDF through `codepicture[render]`.
 6. **Later:** type-aware resolution, more languages, per-commit views.
 
+## Development
+
+CI runs lint, strict type checks, tests with coverage, security guards and a release
+dry run on every PR. Releases are cut by bumping `__version__`. See [docs/ci.md](docs/ci.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

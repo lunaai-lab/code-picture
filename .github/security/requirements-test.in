@@ -1,0 +1,4 @@
+# Test runner for the OS / Python matrix (3.11+). Compile with:
+#   uv pip compile .github/security/requirements-test.in --generate-hashes --universal --python-version 3.11 -o .github/security/requirements-test.txt
+pytest==9.2.0
+pytest-cov==7.1.0

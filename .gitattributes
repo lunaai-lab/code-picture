@@ -1,0 +1,3 @@
+# The vendored Mermaid bundle: keep bytes exact, hide it from diffs and language stats.
+src/codepicture/assets/mermaid.min.js -text -diff linguist-vendored
+src/codepicture/assets/MERMAID_* linguist-vendored

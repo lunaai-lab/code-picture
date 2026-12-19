@@ -43,7 +43,9 @@ uncommitted change**, compared with a base.
 - **Default base** (new, used when `--base` is not given, in both modes):
   1. `base` from `[tool.codepicture]`, if set.
   2. Otherwise the remote default branch from `git symbolic-ref refs/remotes/origin/HEAD`.
-  3. Otherwise `main`, then `master`.
+  3. Otherwise `origin/main`, `main`, `origin/master`, then `master`. Remote-tracking
+     branches come before local ones (amended 2026-12-19, Emre): a local `main` is often
+     behind, and a stale base pulls already-merged commits into the diagram.
   4. Otherwise exit with a clear error that asks for `--base`.
 
   `--base HEAD` shows **only** the uncommitted changes.

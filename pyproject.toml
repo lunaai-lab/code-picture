@@ -22,7 +22,7 @@ path = "src/codepicture/__init__.py"
 packages = ["src/codepicture"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/codepicture", "tests", "README.md", "LICENSE", "CHANGELOG.md"]
+include = ["src/codepicture", "tests", "scripts", "README.md", "LICENSE", "CHANGELOG.md"]
 
 [tool.ruff]
 target-version = "py311"
@@ -40,7 +40,7 @@ strict = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
 
 [tool.coverage.run]

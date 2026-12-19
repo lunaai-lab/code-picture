@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+import io
 import re
 import runpy
 import sys
+import tempfile
+import webbrowser
+from pathlib import Path
 
 import pytest
 
 import codepicture
 from codepicture.cli import main
+from tests.conftest import GitRepo
 
 
 def test_version_is_pep440_like() -> None:
@@ -23,7 +28,9 @@ def test_version_flag(capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_no_arguments_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([]) == 0
-    assert "usage: codepicture" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "usage: codepicture" in out
+    assert "{diff,map}" in out
 
 
 def test_module_entry_point(
@@ -34,3 +41,162 @@ def test_module_entry_point(
         runpy.run_module("codepicture", run_name="__main__")
     assert exc.value.code == 0
     assert capsys.readouterr().out.strip() == f"codepicture {codepicture.__version__}"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["diff", "--format", "comment"],
+        ["diff", "--max-nodes", "0"],
+        ["diff", "--depth", "-1"],
+        ["diff", "--style", "fancy"],
+    ],
+)
+def test_rejected_flags(argv: list[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(argv)
+    assert exc.value.code == 2
+
+
+def test_diff_refs_to_stdout(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["diff", str(shop.root), "--base", "main"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("%% codepicture diff: Diagram for `")
+    assert "vs `main` (merge base `" in out
+    assert '["calc_total()"]:::changed' in out
+    assert '["legacy_total()"]:::deleted' in out
+    assert '["old_entry()"]:::deleted' in out
+    assert '["Service.submit_order()"]' in out
+    assert '["tax_rate()"]' in out
+
+
+def test_default_base_and_explicit_head(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["diff", str(shop.root), "--head", "main"]) == 0
+    out = capsys.readouterr().out
+    assert 'empty["No Python functions changed."]' in out
+
+
+def test_html_to_stdout(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["diff", str(shop.root), "--base", "main", "--format", "html"]) == 0
+    assert capsys.readouterr().out.startswith("<!DOCTYPE html>")
+
+
+def test_stdout_without_buffer(shop: GitRepo, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", fake)
+    assert main(["diff", str(shop.root), "--base", "main"]) == 0
+    assert "flowchart LR" in fake.getvalue()
+
+
+def test_two_formats_need_out(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    argv = ["diff", str(shop.root), "--base", "main", "--format", "mermaid", "--format", "html"]
+    assert main(argv) == 2
+    assert "needs --out" in capsys.readouterr().err
+
+
+def test_out_dir_uses_config_formats(
+    shop: GitRepo, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out" / "nested"
+    assert main(["diff", str(shop.root), "--base", "main", "--out", str(out)]) == 0
+    assert sorted(p.name for p in out.iterdir()) == ["diff.html", "diff.mmd"]
+    err = capsys.readouterr().err
+    assert "codepicture: wrote" in err
+    assert "nodes; 0 calls unresolved" in err
+    assert "\r\n" not in (out / "diff.mmd").read_text(encoding="utf-8", errors="strict")
+
+
+def test_open_writes_html_to_temp_and_opens(
+    shop: GitRepo, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    opened: list[str] = []
+
+    def fake_open(url: str) -> bool:
+        opened.append(url)
+        return True
+
+    monkeypatch.setattr(webbrowser, "open", fake_open)
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda prefix: str(tmp_path / "tmpout"))
+    argv = ["diff", str(shop.root), "--base", "main", "--format", "mermaid", "--open"]
+    assert main(argv) == 0
+    assert sorted(p.name for p in (tmp_path / "tmpout").iterdir()) == ["diff.html", "diff.mmd"]
+    assert opened == [(tmp_path / "tmpout" / "diff.html").resolve().as_uri()]
+
+
+def test_worktree_mode(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    shop.write(
+        "src/shop/tax.py",
+        """
+        def tax_rate():
+            return 0.25
+        """,
+    )
+    shop.write(
+        "src/shop/draft.py",
+        """
+        from shop.billing import calc_total
+
+
+        def preview(items):
+            return calc_total(items)
+        """,
+    )
+    shop.write("src/shop/broken.py", "def half(:\n")
+    assert main(["diff", str(shop.root), "--head", "WORKTREE", "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+    assert "Working tree on `" in out and "(uncommitted changes included) vs `HEAD`" in out
+    assert '["tax_rate()"]:::changed' in out
+    assert '["preview()"]:::added' in out
+    assert "1 file skipped (could not parse): src/shop/broken.py" in out
+    assert "legacy_total" not in out
+    assert main(["diff", str(shop.root), "--head", "WORKTREE", "--no-untracked"]) == 0
+    out = capsys.readouterr().out
+    assert "preview()" not in out
+    assert "skipped" not in out
+    assert "vs `main`" in out
+    assert '["legacy_total()"]:::deleted' in out
+
+
+def test_config_from_pyproject(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    shop.write(
+        "pyproject.toml",
+        """
+        [tool.codepicture]
+        style = "sketch"
+        max_nodes = 2
+        depth = 0
+        base = "main"
+        """,
+    )
+    assert main(["diff", str(shop.root)]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("---\nconfig:\n  look: handDrawn\n---\n")
+    assert "nodes collapsed past the node cap" in out
+    assert main(["diff", str(shop.root), "--style", "clean", "--max-nodes", "40"]) == 0
+    assert capsys.readouterr().out.startswith("%% codepicture diff")
+
+
+def test_config_error_exits_2(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    shop.write("pyproject.toml", "[tool.codepicture]\nmax_nodes = 'many'\n")
+    assert main(["diff", str(shop.root), "--base", "main"]) == 2
+    assert "max_nodes must be an integer" in capsys.readouterr().err
+
+
+def test_git_error_exits_1(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["diff", str(shop.root), "--base", "no-such-branch"]) == 1
+    assert "unknown git ref 'no-such-branch'" in capsys.readouterr().err
+
+
+def test_map(shop: GitRepo, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["map", str(shop.root)]) == 0
+    out = capsys.readouterr().out
+    assert "%% codepicture map: Repo map at `" in out
+    assert 'subgraph g1["shop"]' in out
+    assert main(["map", str(shop.root), "--out", str(tmp_path / "m"), "--format", "html"]) == 0
+    assert (tmp_path / "m" / "map.html").is_file()
+
+
+def test_map_without_commits(repo: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    repo.write("a.py", "def f():\n    return 1\n")
+    assert main(["map", str(repo.root)]) == 0
+    assert "no commits yet" in capsys.readouterr().out

@@ -1,0 +1,129 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from codepicture.config import Config, ConfigError, config_from_mapping, is_excluded, load_config
+
+
+def _write(tmp_path: Path, text: str) -> Path:
+    (tmp_path / "pyproject.toml").write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_defaults_without_pyproject(tmp_path: Path) -> None:
+    assert load_config(tmp_path) == Config()
+
+
+def test_defaults_without_section(tmp_path: Path) -> None:
+    assert load_config(_write(tmp_path, "[project]\nname = 'x'\n")) == Config()
+
+
+def test_tool_that_is_not_a_table(tmp_path: Path) -> None:
+    assert load_config(_write(tmp_path, "tool = 'x'\n")) == Config()
+
+
+def test_full_section(tmp_path: Path) -> None:
+    config = load_config(
+        _write(
+            tmp_path,
+            """
+[tool.codepicture]
+formats = ["html", "html", "mermaid"]
+style = "sketch"
+max_nodes = 12
+depth = 2
+exclude = ["tests/**"]
+denylist_extra = ["handle"]
+src_roots = ["lib/"]
+base = "develop"
+untracked = false
+""",
+        )
+    )
+    assert config.formats == ("html", "mermaid")
+    assert config.style == "sketch"
+    assert config.max_nodes == 12
+    assert config.depth == 2
+    assert config.exclude == ("tests/**",)
+    assert config.denylist_extra == ("handle",)
+    assert config.src_roots == ("lib",)
+    assert config.base == "develop"
+    assert config.untracked is False
+    assert config.formats_from_cli is False
+
+
+def test_section_must_be_a_table(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="must be a table"):
+        load_config(_write(tmp_path, "[tool]\ncodepicture = 1\n"))
+
+
+def test_invalid_toml(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="cannot read"):
+        load_config(_write(tmp_path, "[tool.codepicture\n"))
+
+
+@pytest.mark.parametrize(
+    ("section", "message"),
+    [
+        ({"colour": "red"}, "unknown"),
+        ({"formats": "mermaid"}, "list of strings"),
+        ({"exclude": [1]}, "list of strings"),
+        ({"max_nodes": "40"}, "integer"),
+        ({"depth": True}, "integer"),
+        ({"style": 1}, "string"),
+        ({"untracked": "yes"}, "true or false"),
+        ({"formats": ["comment"]}, "unknown format"),
+        ({"formats": []}, "at least one format"),
+        ({"style": "fancy"}, "unknown style"),
+        ({"max_nodes": 0}, "max_nodes"),
+        ({"depth": -1}, "depth"),
+    ],
+)
+def test_invalid_values(section: dict[str, Any], message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        config_from_mapping(section)
+
+
+def test_cli_overrides() -> None:
+    config = Config().with_overrides(
+        formats=["html", "html"], style=None, max_nodes=5, depth=None, untracked=False
+    )
+    assert config.formats == ("html",)
+    assert config.formats_from_cli is True
+    assert config.style == "clean"
+    assert config.max_nodes == 5
+    assert config.untracked is False
+
+
+def test_cli_override_without_formats_keeps_flag_false() -> None:
+    assert Config().with_overrides(style="sketch").formats_from_cli is False
+
+
+def test_cli_override_is_validated() -> None:
+    with pytest.raises(ConfigError):
+        Config().with_overrides(max_nodes=0)
+
+
+@pytest.mark.parametrize(
+    ("path", "patterns", "expected"),
+    [
+        ("tests/test_a.py", ("tests/**",), True),
+        ("tests/deep/test_a.py", ("tests/**",), True),
+        ("src/tests/test_a.py", ("tests/**",), False),
+        ("src/tests/test_a.py", ("**/tests/**",), True),
+        ("pkg/conftest.py", ("conftest.py",), True),
+        ("conftest.py", ("**/conftest.py",), True),
+        ("vendor/lib/x.py", ("vendor/",), True),
+        ("vendor/x.py", ("/vendor/*.py",), True),
+        ("a1.py", ("a?.py",), True),
+        ("a10.py", ("a?.py",), False),
+        ("a+b.py", ("a+b.py",), True),
+        ("src/a.py", ("", "  "), False),
+        ("src/a.py", (), False),
+    ],
+)
+def test_is_excluded(path: str, patterns: tuple[str, ...], expected: bool) -> None:
+    assert is_excluded(path, patterns) is expected

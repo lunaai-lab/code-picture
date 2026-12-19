@@ -435,3 +435,88 @@ def test_reexport_loops_stop() -> None:
         }
     )
     assert reasons(graph) == {"thing": "cannot resolve thing"}
+
+
+def test_signatures_and_inferred_returns() -> None:
+    source = textwrap.dedent(
+        """
+        def typed(items: list[int], *, rate: float = 0.2) -> float:
+            return 1.0
+
+        def plain(a, /, b, *args, c, **kw):
+            if a:
+                return None
+            if b:
+                return Decimal(a)
+            if c:
+                return helper(a)
+            return
+
+        def nothing():
+            pass
+
+        def gen():
+            yield 1
+
+        def many(x):
+            if x == 1:
+                return [x]
+            if x == 2:
+                return {x: x}
+            if x == 3:
+                return f"{x}"
+            return x > 0
+
+        def math(x):
+            def inner():
+                return "nested returns are ignored"
+            if x:
+                return x * 0.5
+            if not x:
+                return not x
+            if x is None:
+                return x * 2
+            return (lambda: 1)()
+
+        class Box:
+            def __init__(self, size):
+                self.size = size
+
+            @staticmethod
+            def build(size):
+                return Box(size)
+
+            def area(self):
+                return self.size * self.size
+        """
+    ).lstrip("\n")
+    info = parse_module(source.encode(), "m.py", "m", False)
+    assert info is not None
+    sig = {sid.removeprefix("m."): s.signature for sid, s in info.symbols.items()}
+    assert sig["typed"] == "(items: list[int], *, rate: float) → float"
+    assert sig["plain"] == "(a, b, *args, c, **kw) → ~None | Decimal | helper()"
+    assert sig["nothing"] == "() → None"
+    assert sig["gen"] == "() → ~generator"
+    assert sig["many"] == "(x) → ~list | dict | str | ..."
+    assert sig["math"] == "(x) → ~float | bool | x | ..."
+    assert sig["Box"] == "(...) → Box"
+    assert sig["Box.__init__"] == "(size) → Box"
+    assert sig["Box.build"] == "(size) → ~Box"
+    assert sig["Box.area"] == "() → ~self.size"
+
+
+def test_call_arguments_are_recorded_per_edge() -> None:
+    graph = graph_of(
+        {
+            "m.py": """
+                def callee(a, b=1, **kw):
+                    return a
+
+                def caller(items, extra):
+                    callee(items, b=2, **extra)
+                    callee(items[0])
+                """
+        }
+    )
+    edge = Edge("m.caller", "m.callee", EdgeKind.SOLID)
+    assert graph.edge_args[edge] == [(5, "items, b=2, **extra"), (6, "items[0]")]

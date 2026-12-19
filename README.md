@@ -8,8 +8,9 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 
 > **Status:** v0.1 (the `codepicture` CLI) is implemented. Key decisions are recorded in
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
-> [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md) and
-> [docs/adr/0003-local-worktree-and-claude-code-command.md](docs/adr/0003-local-worktree-and-claude-code-command.md),
+> [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md),
+> [docs/adr/0003-local-worktree-and-claude-code-command.md](docs/adr/0003-local-worktree-and-claude-code-command.md) and
+> [docs/adr/0004-edge-labels.md](docs/adr/0004-edge-labels.md),
 > and the build blueprint lives in
 > [docs/plan/v0.1-implementation-plan.md](docs/plan/v0.1-implementation-plan.md).
 
@@ -170,6 +171,25 @@ flowchart LR
 `style` applies to the HTML and rendered files only. The inline diagram in the PR comment
 always uses `clean`, so it looks the same everywhere GitHub renders Mermaid.
 
+### Edge labels
+
+Each call edge between two drawn functions shows what flows along it
+([ADR 0004](docs/adr/0004-edge-labels.md)):
+
+```text
+cart.items, rate=0.2            <- arguments at the call site (first call, "+N more calls")
+(items: list[Item]) → Decimal   <- the callee's signature, without self/cls
+```
+
+- Parameter and return types come from type hints. Without a return hint, the return is
+  inferred from `return` statements and marked `~` (`~float`, `~Box`, `~helper()`,
+  `~total`, `~generator`); a function with no `return` value shows `→ None`.
+- Constructors show the class: `Box()` → `(size) → Box`.
+- Each line is cut to 40 characters. Edges into collapsed boxes and repo-map edges have
+  no labels.
+- On by default in Mermaid and HTML. Turn off with `--no-edge-labels` or
+  `edge_labels = false`; the HTML also has a **Labels** toggle.
+
 ## Interfaces
 
 ### CLI
@@ -189,6 +209,7 @@ codepicture install-skill [--scope user|project]    # install the /code-picture 
   --artifact-url URL               # optional workflow artifact link for --format comment
   --open                           # open the HTML in the default browser
   --no-untracked                   # WORKTREE: ignore new untracked .py files
+  --no-edge-labels                 # hide call arguments and signatures on edges
 ```
 
 `--base` defaults to `base` from config, then the remote default branch
@@ -226,6 +247,7 @@ denylist_extra = []             # optional extra method names to never name-matc
 src_roots      = []             # optional override; auto-detects "src/" + repo root
 base           = ""             # optional default --base; empty = auto-detect default branch
 untracked      = true           # WORKTREE: include new untracked .py files
+edge_labels    = true           # arguments and callee signature on call edges
 ```
 
 ### GitHub Action

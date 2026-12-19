@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from codepicture.models import ChangeStatus, EdgeKind, View
+from codepicture.models import ChangeStatus, EdgeKind, View, ViewEdge
 
 CLASS_DEFS = {
     "added": "fill:#d9f7be,stroke:#389e0d,color:#135200",
@@ -32,7 +32,26 @@ def _comment(text: str) -> str:
     return "%% " + text.replace("\n", " ")
 
 
-def render_mermaid(view: View, style: str = "clean", *, comments: bool = True) -> str:
+LABEL_WIDTH = 40
+_LABELLED = {EdgeKind.SOLID: ("-->", ""), EdgeKind.LIKELY: ("-.->", "likely")}
+
+
+def _clip(text: str) -> str:
+    return text if len(text) <= LABEL_WIDTH else text[: LABEL_WIDTH - 3] + "..."
+
+
+def _edge(source: str, target: str, edge: ViewEdge, labels: bool) -> str:
+    if labels and edge.label and edge.kind in _LABELLED:
+        arrow, prefix = _LABELLED[edge.kind]
+        lines = [prefix] if prefix else []
+        lines += [escape_label(_clip(line)) for line in edge.label]
+        return f'  {source} {arrow}|"{"<br>".join(lines)}"| {target}'
+    return f"  {source} {_ARROWS[edge.kind]} {target}"
+
+
+def render_mermaid(
+    view: View, style: str = "clean", *, comments: bool = True, labels: bool = True
+) -> str:
     lines: list[str] = []
     if style == "sketch":
         lines += ["---", "config:", "  look: handDrawn", "---"]
@@ -63,7 +82,7 @@ def render_mermaid(view: View, style: str = "clean", *, comments: bool = True) -
         else:
             lines += [f"  {member}" for member in members]
     for edge in view.edges:
-        lines.append(f"  {ids[edge.source]} {_ARROWS[edge.kind]} {ids[edge.target]}")
+        lines.append(_edge(ids[edge.source], ids[edge.target], edge, labels))
     used = {node.status.value for node in view.nodes if not node.collapsed}
     if any(node.collapsed for node in view.nodes):
         used.add("collapsed")

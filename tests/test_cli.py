@@ -68,6 +68,13 @@ def test_diff_refs_to_stdout(shop: GitRepo, capsys: pytest.CaptureFixture[str]) 
     assert '["old_entry()"]:::deleted' in out
     assert '["Service.submit_order()"]' in out
     assert '["tax_rate()"]' in out
+    assert '-->|"no args<br>() → ~float"|' in out  # calc_total -> tax_rate
+
+
+def test_no_edge_labels(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["diff", str(shop.root), "--base", "main", "--no-edge-labels"]) == 0
+    out = capsys.readouterr().out
+    assert "-->|" not in out and " --> " in out
 
 
 def test_default_base_and_explicit_head(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:

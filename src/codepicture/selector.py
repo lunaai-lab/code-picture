@@ -5,11 +5,12 @@ from __future__ import annotations
 import posixpath
 from collections import deque
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from codepicture.diff_mapper import DiffGraph
 from codepicture.models import (
     ChangeStatus,
+    Edge,
     EdgeKind,
     Graph,
     OverflowRow,
@@ -112,12 +113,32 @@ def select_diff(dg: DiffGraph, *, max_nodes: int, depth: int, title: str) -> Vie
         view.nodes.append(
             ViewNode(id=f"box:{module}", label=f"+{count} more", group=module, collapsed=count)
         )
-    view.edges = _aggregate(
-        (unit[edge.source], unit[edge.target], edge.kind)
-        for edge in graph.edges
-        if edge.source in unit and edge.target in unit
-    )
+    view.edges = [
+        replace(edge, label=_edge_label(graph, edge.source, edge.target))
+        if edge.source in kept and edge.target in kept
+        else edge
+        for edge in _aggregate(
+            (unit[edge.source], unit[edge.target], edge.kind)
+            for edge in graph.edges
+            if edge.source in unit and edge.target in unit
+        )
+    ]
     return view
+
+
+def _edge_label(graph: Graph, source: str, target: str) -> tuple[str, ...]:
+    """Call-site arguments (first call, plus a count of the others) and the callee signature."""
+    calls = sorted(
+        call for kind in EdgeKind for call in graph.edge_args.get(Edge(source, target, kind), [])
+    )
+    if not calls:
+        return ()
+    first = calls[0][1] or "no args"
+    if len(calls) > 1:
+        extra = len(calls) - 1
+        first += f" (+{extra} more {'call' if extra == 1 else 'calls'})"
+    signature = graph.symbols[target].signature
+    return (first, signature) if signature else (first,)
 
 
 def _aggregate(edges: Iterable[tuple[str, str, EdgeKind]]) -> list[ViewEdge]:

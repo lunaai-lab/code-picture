@@ -3,6 +3,12 @@
 Release notes for each version. The release workflow copies the section whose heading
 matches the released version (`## X.Y.Z` or `## [X.Y.Z]`) into the GitHub Release.
 
+## Unreleased
+
+- Edge labels: each call edge shows the call-site arguments and the callee's signature
+  (type hints, else a `~` return type inferred from `return` statements). On by default;
+  `--no-edge-labels`, `edge_labels = false`, and a Labels toggle in the HTML.
+
 ## 0.1.0
 
 First release: the `codepicture` CLI for Python repositories.

@@ -12,7 +12,7 @@ First release: the `codepicture` CLI for Python repositories.
   so callers of deleted functions stay visible.
 - Working-tree mode (`--head WORKTREE`): staged, unstaged and untracked `.py` files
   (`--no-untracked` to skip new files). The default base is config `base`, then
-  `origin/HEAD`, `main`, `master`.
+  `origin/HEAD`, `origin/main`, `main`, `origin/master`, `master`.
 - Call resolution with stdlib `ast`: imports (absolute, relative, aliased, re-exports, star),
   `self`/`cls`/`super()` along repo base classes, `Foo()` to `Foo.__init__`, dashed
   "likely" edges for unique method names, a builtin/stdlib denylist, and an unresolved-call

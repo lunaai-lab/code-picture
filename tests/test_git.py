@@ -64,6 +64,8 @@ def test_default_base_order(repo: GitRepo) -> None:
     assert git.default_base(project, "HEAD") == "HEAD"
     with pytest.raises(git.GitError, match="from \\[tool.codepicture\\]"):
         git.default_base(project, "nope")
+    repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+    assert git.default_base(project, "") == "origin/main"  # remote before a stale local main
     repo.git("update-ref", "refs/remotes/origin/trunk", "HEAD")
     repo.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
     assert git.default_base(project, "") == "origin/trunk"
@@ -74,6 +76,9 @@ def test_default_base_master_then_error(repo: GitRepo) -> None:
     repo.git("branch", "-m", "main", "master")
     project = git.open_repo(repo.root)
     assert git.default_base(project, "") == "master"
+    repo.git("update-ref", "refs/remotes/origin/master", "HEAD")
+    assert git.default_base(project, "") == "origin/master"
+    repo.git("update-ref", "-d", "refs/remotes/origin/master")
     repo.git("branch", "-m", "master", "trunk")
     with pytest.raises(git.GitError, match="pass --base"):
         git.default_base(project, "")

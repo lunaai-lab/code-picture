@@ -112,7 +112,11 @@ def short_sha(repo: Repo, sha: str) -> str:
 
 
 def default_base(repo: Repo, configured: str) -> str:
-    """Config `base`, then origin/HEAD, then `main`, then `master`."""
+    """Config `base`, then origin/HEAD, origin/main, main, origin/master, master.
+
+    Remote-tracking branches come before local ones because a local `main` is often stale,
+    and a stale base pulls already-merged commits into the diagram.
+    """
     if configured:
         if not _ref_exists(repo, configured):
             raise GitError(f"base {configured!r} from [tool.codepicture] is not a git ref")
@@ -126,11 +130,14 @@ def default_base(repo: Repo, configured: str) -> str:
         remote_head = ""
     if remote_head:
         candidates.append(remote_head)
-    candidates += ["main", "master"]
+    candidates += ["origin/main", "main", "origin/master", "master"]
     for candidate in candidates:
         if _ref_exists(repo, candidate):
             return candidate
-    raise GitError("cannot find a default branch (origin/HEAD, main, master); pass --base REF")
+    raise GitError(
+        "cannot find a default branch (origin/HEAD, origin/main, main, origin/master, master); "
+        "pass --base REF"
+    )
 
 
 def merge_base(repo: Repo, base: str, head: str) -> str:

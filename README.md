@@ -192,7 +192,8 @@ codepicture install-skill [--scope user|project]    # install the /code-picture 
 ```
 
 `--base` defaults to `base` from config, then the remote default branch
-(`origin/HEAD`), then `main`, then `master`. `--format comment` is rejected with
+(`origin/HEAD`), then `origin/main`, `main`, `origin/master`, `master`. Remote-tracking
+branches come first because a local `main` is often behind. `--format comment` is rejected with
 `--head WORKTREE`, because PR comments describe committed SHAs only.
 
 ### Claude Code command

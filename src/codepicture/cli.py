@@ -70,7 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(diff)
     diff.add_argument(
         "--base",
-        help="base ref (default: config base, then origin/HEAD, main, master)",
+        help="base ref (default: config base, origin/HEAD, origin/main, main, origin/master, master)",
     )
     diff.add_argument("--head", default="HEAD", help="head ref or WORKTREE (default: HEAD)")
     diff.add_argument("--depth", type=_non_negative, help="caller/callee hops (default: 1)")

@@ -6,12 +6,26 @@ CodePicture turns a pull request into a diagram that shows which functions it ad
 changes, or deletes, who calls them, and what they call. The goal is to answer
 "what does this change touch?" in seconds instead of minutes of scrolling.
 
-> **Status:** spec and implementation plan agreed, nothing implemented yet. Key decisions are recorded in
-> [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md) and
-> [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md), and
+> **Status:** v0.1 (the `codepicture` CLI) is implemented. Key decisions are recorded in
+> [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
+> [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md) and
 > [docs/adr/0003-local-worktree-and-claude-code-command.md](docs/adr/0003-local-worktree-and-claude-code-command.md),
 > and the build blueprint lives in
 > [docs/plan/v0.1-implementation-plan.md](docs/plan/v0.1-implementation-plan.md).
+
+## Quick start (v0.1)
+
+```bash
+pip install codepicture-0.1.0-py3-none-any.whl     # from the GitHub Release
+codepicture diff . --head WORKTREE --open          # your uncommitted work, in the browser
+codepicture diff . --base main --head HEAD         # Mermaid on stdout
+codepicture diff . --out build/picture             # diff.mmd + diff.html (config formats)
+codepicture map . --format html --out build/map    # module map
+```
+
+Without `--out`, one format goes to stdout (Mermaid unless `--format` says otherwise).
+`--open` without `--out` writes to a new temp folder. Exit codes: `0` ok, `1` git error,
+`2` usage or config error.
 
 ## Problem
 

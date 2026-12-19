@@ -1,6 +1,6 @@
 # ADR 0003: working-tree view, `/code-picture` command, HTML zoom, and release order
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-19
 - **Deciders:** Emre
 - **Amends:** [ADR 0001](0001-v0-scope-and-architecture.md) Decision 1 (release order) and

@@ -7,3 +7,4 @@ matches the released version (`## X.Y.Z` or `## [X.Y.Z]`) into the GitHub Releas
 
 - CI/CD pipeline: lint, type check, tests with coverage, security guards, build, and
   GitHub Releases on version bumps.
+- Project site in `docs/`, published to GitHub Pages from `main` by the CI `pages` job.

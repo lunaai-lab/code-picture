@@ -1,0 +1,2757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<script>try{const s=localStorage.getItem("cp-theme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s}catch{}</script>
+<title>CodePicture — See What a Python Pull Request Changes, as a Diagram</title>
+<meta name="description" content="CodePicture turns a Python pull request into a call-graph diagram: changed, added and deleted functions, their callers and callees. In development: CLI, Claude Code command and GitHub Action.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+@layer reset, tokens, base, layout, components, utilities;
+
+@layer reset {
+  html, body, header, nav, main, section, article, aside, footer,
+  div, figure, figcaption, ul, ol, li, pre, code, details, summary, dialog,
+  a, button, span, p, h1, h2, h3, h4 {
+    box-sizing: border-box;
+  }
+}
+
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+
+    /* Tier 1: Literal color tokens */
+    --fg-light: #142033;
+    --bg-light: #f6f8fb;
+    --surface-light: #ebf0f7;
+    --surface-elevated-light: #ffffff;
+    --code-bg-light: #edf2f8;
+    --muted-light: #435269;
+    --border-subtle-light: #cbd5e4;
+    --border-ui-light: #7687a1;
+    --border-strong-light: #142033;
+    --accent-light: #2346c7;
+    --button-light: #284cd2;
+    --button-hover-light: #1e3eb3;
+    --band-bg-light: #142033;
+    --band-fg-light: #f6f8fb;
+    --band-muted-light: #c4d1e5;
+    --install-bg-light: #e2ebff;
+    --install-accent-light: #1e3eb3;
+    --scroll-thumb-light: #63738b;
+    --scroll-track-light: #e6ecf4;
+    --warn-bg-light: #fff6e5;
+    --warn-border-light: #b86e00;
+    --header-glass-light: rgb(246 248 251 / 0.92);
+    --shadow-light: 0 4px 18px rgb(20 32 51 / 0.08);
+    --shadow-scroll-edge-light: rgb(20 32 51 / 0.14);
+
+    --fg-dark: #d6dfed;
+    --bg-dark: #222427;
+    --surface-dark: #1f1f1f;
+    --surface-elevated-dark: #1f1f1f;
+    --code-bg-dark: #1a1b1d;
+    --muted-dark: #a7b2c5;
+    --border-subtle-dark: #33363d;
+    --border-ui-dark: #778298;
+    --border-strong-dark: #d6dfed;
+    --accent-dark: #7f92ef;
+    --button-dark: #3254d1;
+    --button-hover-dark: #4366e6;
+    --band-bg-dark: #1f1f1f;
+    --band-fg-dark: #d6dfed;
+    --band-muted-dark: #a7b2c5;
+    --install-bg-dark: #1f1f1f;
+    --install-accent-dark: #9aa9f0;
+    --scroll-thumb-dark: #778298;
+    --scroll-track-dark: #222427;
+    --warn-bg-dark: #2a2011;
+    --warn-border-dark: #e0a138;
+    --header-glass-dark: rgb(34 36 39 / 0.92);
+    --shadow-dark: 0 6px 22px rgb(0 0 0 / 0.35);
+    --shadow-scroll-edge-dark: rgb(0 0 0 / 0.35);
+
+    /* Tier 2: Semantic tokens (fallback to light before prefers-color-scheme / light-dark) */
+    --fg: var(--fg-light);
+    --bg: var(--bg-light);
+    --surface: var(--surface-light);
+    --surface-elevated: var(--surface-elevated-light);
+    --code-bg: var(--code-bg-light);
+    --muted: var(--muted-light);
+    --border-subtle: var(--border-subtle-light);
+    --border-ui: var(--border-ui-light);
+    --border-strong: var(--border-strong-light);
+    --accent: var(--accent-light);
+    --button: var(--button-light);
+    --button-hover: var(--button-hover-light);
+    --band-bg: var(--band-bg-light);
+    --band-fg: var(--band-fg-light);
+    --band-muted: var(--band-muted-light);
+    --install-bg: var(--install-bg-light);
+    --install-accent: var(--install-accent-light);
+    --scroll-thumb: var(--scroll-thumb-light);
+    --scroll-track: var(--scroll-track-light);
+    --warn-bg: var(--warn-bg-light);
+    --warn-border: var(--warn-border-light);
+    --header-glass: var(--header-glass-light);
+    --shadow: var(--shadow-light);
+    --shadow-scroll-edge: var(--shadow-scroll-edge-light);
+
+    /* Typography & Layout tokens */
+    --font-sans: "Helvetica Neue", Helvetica, Arial, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --container-max: 86rem;
+    --gutter: clamp(1rem, 3.2vw, 3rem);
+    --header-height: 4.25rem;
+    --chevron-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='square'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6'/%3E%3C/svg%3E");
+
+    @media (prefers-color-scheme: dark) {
+      --fg: var(--fg-dark);
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface-elevated: var(--surface-elevated-dark);
+      --code-bg: var(--code-bg-dark);
+      --muted: var(--muted-dark);
+      --border-subtle: var(--border-subtle-dark);
+      --border-ui: var(--border-ui-dark);
+      --border-strong: var(--border-strong-dark);
+      --accent: var(--accent-dark);
+      --button: var(--button-dark);
+      --button-hover: var(--button-hover-dark);
+      --band-bg: var(--band-bg-dark);
+      --band-fg: var(--band-fg-dark);
+      --band-muted: var(--band-muted-dark);
+      --install-bg: var(--install-bg-dark);
+      --install-accent: var(--install-accent-dark);
+      --scroll-thumb: var(--scroll-thumb-dark);
+      --scroll-track: var(--scroll-track-dark);
+      --warn-bg: var(--warn-bg-dark);
+      --warn-border: var(--warn-border-dark);
+      --header-glass: var(--header-glass-dark);
+      --shadow: var(--shadow-dark);
+      --shadow-scroll-edge: var(--shadow-scroll-edge-dark);
+    }
+
+    @supports (color: light-dark(white, black)) {
+      --fg: light-dark(var(--fg-light), var(--fg-dark));
+      --bg: light-dark(var(--bg-light), var(--bg-dark));
+      --surface: light-dark(var(--surface-light), var(--surface-dark));
+      --surface-elevated: light-dark(var(--surface-elevated-light), var(--surface-elevated-dark));
+      --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
+      --muted: light-dark(var(--muted-light), var(--muted-dark));
+      --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+      --border-ui: light-dark(var(--border-ui-light), var(--border-ui-dark));
+      --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+      --accent: light-dark(var(--accent-light), var(--accent-dark));
+      --button: light-dark(var(--button-light), var(--button-dark));
+      --button-hover: light-dark(var(--button-hover-light), var(--button-hover-dark));
+      --band-bg: light-dark(var(--band-bg-light), var(--band-bg-dark));
+      --band-fg: light-dark(var(--band-fg-light), var(--band-fg-dark));
+      --band-muted: light-dark(var(--band-muted-light), var(--band-muted-dark));
+      --install-bg: light-dark(var(--install-bg-light), var(--install-bg-dark));
+      --install-accent: light-dark(var(--install-accent-light), var(--install-accent-dark));
+      --scroll-thumb: light-dark(var(--scroll-thumb-light), var(--scroll-thumb-dark));
+      --scroll-track: light-dark(var(--scroll-track-light), var(--scroll-track-dark));
+      --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+      --warn-border: light-dark(var(--warn-border-light), var(--warn-border-dark));
+      --header-glass: light-dark(var(--header-glass-light), var(--header-glass-dark));
+      --shadow: light-dark(var(--shadow-light), var(--shadow-dark));
+      --shadow-scroll-edge: light-dark(var(--shadow-scroll-edge-light), var(--shadow-scroll-edge-dark));
+    }
+
+    &:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+
+    &:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+  }
+}
+
+@layer base {
+  html {
+    font-size: 100%;
+    accent-color: var(--accent);
+    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+    scrollbar-gutter: stable;
+    scroll-padding-block-start: 5.5rem;
+    container-type: scroll-state;
+    container-name: root-scroll;
+
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
+  }
+
+  @supports not (scrollbar-color: auto) {
+    html::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+    html::-webkit-scrollbar-thumb {
+      background: var(--scroll-thumb);
+    }
+    html::-webkit-scrollbar-track {
+      background: var(--scroll-track);
+    }
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--fg);
+    background-color: var(--bg);
+    text-align: start;
+  }
+
+  ::selection {
+    background: var(--button);
+    color: #ffffff;
+  }
+
+  h1, h2, h3, h4 {
+    color: var(--fg);
+    text-wrap: balance;
+    margin-block-end: 0;
+  }
+
+  p, li {
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  a {
+    color: var(--accent);
+    text-underline-offset: 0.24em;
+    transition: color 140ms ease-out;
+  }
+
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  code, pre {
+    font-family: var(--font-mono);
+    background-color: var(--code-bg);
+    color: var(--fg);
+  }
+
+  code {
+    padding-block: 0.1em;
+    padding-inline: 0.35em;
+    border: 1px solid var(--border-subtle);
+    font-size: 0.875em;
+  }
+
+  pre {
+    margin: 0;
+    padding: 1rem 1.15rem;
+    border: 1px solid var(--border-ui);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    tab-size: 2;
+  }
+
+  pre code {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: inherit;
+  }
+
+  :where(a:any-link, button, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .svg-defs {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+}
+
+@layer layout {
+  .scroll-sentinel {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 1px;
+    block-size: 0.5rem;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .page-main,
+  .site-footer,
+  .header-inner {
+    inline-size: min(var(--container-max), calc(100% - (var(--gutter) * 2)));
+    margin-inline: auto;
+  }
+
+  .site-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 20;
+    container-type: scroll-state;
+    container-name: site-header;
+    background-color: transparent;
+    border-block-end: 1px solid var(--border-strong);
+    transition: border-color 180ms ease-out;
+  }
+
+  .site-header.is-measuring * {
+    transition: none !important;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    min-block-size: var(--header-height);
+    padding-block: 0.5rem;
+  }
+
+  .site-header:not(.is-wide) .header-inner {
+    flex-wrap: wrap;
+  }
+
+  .site-header.is-wide .header-inner {
+    flex-wrap: nowrap;
+  }
+
+  .header-inner > * {
+    flex-shrink: 0;
+  }
+
+  .header-chrome {
+    background-color: var(--bg);
+    transition: background-color 180ms ease-out, backdrop-filter 180ms ease-out, box-shadow 180ms ease-out;
+  }
+
+  @container site-header scroll-state(stuck: top) {
+    .header-chrome {
+      background-color: var(--header-glass);
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+    }
+  }
+
+  html.is-scrolled .site-header .header-chrome {
+    background-color: var(--header-glass);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--shadow);
+  }
+
+  :target {
+    scroll-margin-block-start: 5.5rem;
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+    gap: clamp(2rem, 4.5vw, 4.5rem);
+    align-items: center;
+    min-block-size: min(40rem, 84dvb);
+    padding-block: clamp(2.5rem, 6vw, 4.75rem) clamp(3rem, 7vw, 5.25rem);
+  }
+
+  @media (max-width: 58rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      min-block-size: auto;
+    }
+  }
+
+  .section {
+    padding-block-start: clamp(3.5rem, 7vw, 5.5rem);
+  }
+
+  .documentation {
+    max-inline-size: 72rem;
+    padding-block-start: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .doc-section {
+    margin-block-start: clamp(3rem, 6vw, 4.5rem);
+  }
+
+  .deferred-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 36rem;
+  }
+
+  .site-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem 1.75rem;
+    flex-wrap: wrap;
+    margin-block-start: clamp(4rem, 7vw, 6rem);
+    padding-block: 2.25rem 4.75rem;
+    border-block-start: 1px solid var(--border-ui);
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+}
+
+@layer components {
+  /* Scroll Progress Bar */
+  .scroll-progress {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 100%;
+    block-size: 3px;
+    background-color: var(--accent);
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      @keyframes grow-progress {
+        from { transform: scaleX(0); }
+        to { transform: scaleX(1); }
+      }
+      .scroll-progress {
+        animation: grow-progress auto linear;
+        animation-timeline: scroll(root block);
+      }
+    }
+  }
+
+  /* Brand & Header Actions */
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: clamp(1.1875rem, 1rem + 0.7vw, 1.5rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: var(--fg);
+    text-decoration: none;
+    min-block-size: 2.5rem;
+    white-space: nowrap;
+  }
+
+  .brand:hover {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .brand-mark {
+    display: block;
+    flex: none;
+  }
+
+  .brand-foot {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--fg);
+    font-weight: 700;
+  }
+
+  .site-nav {
+    display: flex;
+    align-items: center;
+    margin-inline-start: auto;
+  }
+
+  .site-header.is-wide .site-nav {
+    margin-inline-start: 0;
+  }
+
+  .menu-button {
+    anchor-name: --menu-button;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+    padding-block: 0.45rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .menu-button:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+
+  .menu-button:active {
+    scale: 0.97;
+  }
+
+  .site-menu {
+    list-style: none;
+    margin: 0;
+    padding: 0.5rem;
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    box-shadow: var(--shadow);
+    scroll-target-group: auto;
+  }
+
+  .site-menu[popover] {
+    position: fixed;
+    inset: auto;
+    inset-block-start: calc(var(--header-height) + 0.5rem);
+    inset-block-start: anchor(--menu-button bottom);
+    inset-inline-end: var(--gutter);
+    inline-size: min(82dvw, 18rem);
+    max-inline-size: calc(100dvw - 2rem);
+    block-size: fit-content;
+    max-block-size: calc(100dvh - 6rem);
+    margin-block-start: 0.4rem;
+    overflow-y: auto;
+    transition: opacity 160ms ease-out, translate 160ms ease-out, display, overlay;
+    transition-behavior: allow-discrete;
+  }
+
+  @supports not selector(:popover-open) {
+    .site-menu[popover]:not(.\:popover-open) {
+      display: none;
+    }
+  }
+
+  .site-menu[popover]:is(:popover-open, .\:popover-open) {
+    display: grid;
+    gap: 0.15rem;
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -0.4rem;
+    }
+  }
+
+  .site-header:not(.is-wide) {
+    & .header-inner {
+      gap: 0.5rem 0.5rem;
+    }
+
+    & .brand {
+      gap: 0.4rem;
+      font-size: clamp(1.125rem, 1rem + 0.7vw, 1.5rem);
+    }
+
+    & .menu-button {
+      padding-inline: 0.55rem;
+      gap: 0.35rem;
+    }
+
+    & .header-actions .repo-link {
+      display: none;
+    }
+  }
+
+  .site-menu a {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-block-size: 2.5rem;
+    padding-block: 0.45rem;
+    padding-inline: 0.65rem;
+    color: var(--fg);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+    border-block-end: 3px solid transparent;
+    white-space: nowrap;
+  }
+
+  .site-menu a:hover {
+    color: var(--accent);
+    background-color: var(--surface);
+  }
+
+  .site-menu a:is(:target-current, .target-current) {
+    color: var(--accent);
+    border-block-end-color: var(--accent);
+  }
+
+  .site-header.is-wide {
+    & .menu-button {
+      display: none;
+    }
+
+    & .menu-repo-item {
+      display: none;
+    }
+
+    & .site-menu {
+      position: static;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      inline-size: auto;
+      max-inline-size: none;
+      block-size: auto;
+      max-block-size: none;
+      overflow: visible;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    & .site-menu::backdrop {
+      display: none;
+    }
+
+    & .site-menu a {
+      padding-inline: 0.6rem;
+      font-size: 0.9rem;
+    }
+
+    & .site-menu a:hover {
+      background-color: transparent;
+      border-block-end-color: var(--border-ui);
+    }
+
+    & .site-menu a:is(:target-current, .target-current) {
+      border-block-end-color: var(--accent);
+    }
+  }
+
+  .menu-repo-item {
+    margin-block-start: 0.35rem;
+    padding-block-start: 0.35rem;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+    padding: 0.45rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    cursor: pointer;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .theme-toggle:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+
+  .theme-toggle:active {
+    scale: 0.95;
+  }
+
+  .theme-opt-to-dark {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .theme-opt-to-light {
+    display: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-opt-to-dark {
+      display: none;
+    }
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-opt-to-light {
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-opt-to-dark {
+    display: none;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-opt-to-light {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .repo-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 2.5rem;
+    padding-block: 0.45rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--border-strong);
+    background-color: transparent;
+    color: var(--fg);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+  }
+
+  .repo-link:hover {
+    background-color: var(--surface);
+    color: var(--fg);
+    text-decoration: none;
+  }
+
+  .repo-link svg {
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
+    fill: currentColor;
+    flex: none;
+  }
+
+  /* Hero */
+  .hero-copy h1 {
+    font-size: clamp(2.85rem, 1.5rem + 4.4vw, 5.5rem);
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+    margin: 0 0 1.5rem;
+  }
+
+  .hero-copy h1 span {
+    color: var(--accent);
+  }
+
+  .lead {
+    font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.25rem);
+    line-height: 1.55;
+    color: var(--muted);
+    max-inline-size: 56ch;
+    margin: 0;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem 1.5rem;
+    flex-wrap: wrap;
+    margin-block-start: 2rem;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 3rem;
+    padding-block: 0.75rem;
+    padding-inline: 1.35rem;
+    background-color: var(--button);
+    color: #ffffff;
+    border: 1px solid var(--button);
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color 140ms ease-out, border-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .btn-primary:hover {
+    background-color: var(--button-hover);
+    border-color: var(--button-hover);
+    color: #ffffff;
+    text-decoration: none;
+  }
+
+  .btn-primary:active {
+    scale: 0.98;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-block-size: 2.75rem;
+    padding-block: 0.4rem;
+    font-weight: 700;
+    text-underline-offset: 0.32em;
+  }
+
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.35rem;
+    list-style: none;
+    margin: 2.75rem 0 0;
+    padding: 1rem 0 0;
+    border-block-start: 1px solid var(--border-ui);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .hero-meta li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .hero-meta li::before {
+    content: "";
+    inline-size: 0.42em;
+    block-size: 0.42em;
+    background-color: var(--accent);
+    flex: none;
+  }
+
+  /* Interactive System Map Blueprint */
+  .blueprint {
+    container: blueprint / inline-size;
+    margin: 0;
+    background-color: var(--surface);
+    border: 1px solid var(--border-ui);
+    padding: clamp(1rem, 2.5vw, 1.5rem);
+  }
+
+  .blueprint-head,
+  .blueprint-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .blueprint-head {
+    border-block-end: 1px solid var(--border-ui);
+    padding-block-end: 0.85rem;
+    color: var(--fg);
+  }
+
+  .blueprint-foot {
+    border-block-start: 1px solid var(--border-ui);
+    padding-block-start: 0.85rem;
+    color: var(--muted);
+  }
+
+  .map {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    list-style: none;
+    margin: 0;
+    padding-block: clamp(1.5rem, 3.5vw, 2.5rem);
+    padding-inline: 0;
+  }
+
+  .map li {
+    display: flex;
+    min-inline-size: 0;
+  }
+
+  .map li.cli {
+    grid-column: 1 / -1;
+  }
+
+  .map li.soon {
+    align-items: center;
+    justify-content: center;
+    min-block-size: 4.5rem;
+    padding: 0.9rem 0.85rem;
+    border: 1px dashed var(--border-ui);
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-align: center;
+  }
+
+  @container blueprint (inline-size < 28rem) {
+    .map {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .map-link {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    inline-size: 100%;
+    min-block-size: 4.5rem;
+    padding: 0.9rem 0.85rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    text-decoration: none;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, translate 140ms ease-out;
+  }
+
+  .map-link:hover {
+    border-color: var(--accent);
+    background-color: var(--bg);
+    text-decoration: none;
+    translate: 0 -2px;
+  }
+
+  .map-link strong {
+    display: block;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+
+  .map-link small {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  .map li.cli .map-link {
+    background-color: var(--button);
+    border-color: var(--button);
+    color: #ffffff;
+  }
+
+  .map li.cli .map-link:hover {
+    background-color: var(--button-hover);
+    border-color: var(--button-hover);
+  }
+
+  .map li.cli .map-link small {
+    color: #e8eeff;
+  }
+
+  /* Statement Band */
+  .band {
+    background-color: var(--surface);
+    color: var(--fg);
+    border: 1px solid var(--border-subtle);
+    padding: clamp(1.5rem, 3.5vw, 2.25rem);
+  }
+
+  .band h2 {
+    color: var(--fg);
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+
+  .band p {
+    color: var(--muted);
+    margin: 0;
+    max-inline-size: 65ch;
+  }
+
+  /* Tools Overview List */
+  .section-title {
+    font-size: clamp(2.1rem, 1.4rem + 2.6vw, 3.6rem);
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    margin: 0 0 2rem;
+  }
+
+  .tool-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1rem;
+  }
+
+  .tool-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1.25rem;
+    border: 1px solid var(--border-ui);
+    border-radius: 0.75rem;
+    background-color: var(--surface-elevated);
+  }
+
+  .tool-card h3 {
+    margin: 0;
+    font-size: 1.125rem;
+    letter-spacing: -0.02em;
+  }
+
+  .tool-card p {
+    flex: 1;
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .tool-card-link {
+    font-weight: 700;
+    font-size: 0.9375rem;
+    padding-block-start: 0.5rem;
+  }
+
+  .note {
+    color: var(--muted);
+    font-size: 0.9375rem;
+    margin-block: 1rem 0;
+  }
+
+  /* Documentation Sections */
+  .documentation h2 {
+    font-size: clamp(1.75rem, 1.35rem + 1.6vw, 2.6rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    margin: 0 0 1rem;
+  }
+
+  .documentation h3 {
+    font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+    line-height: 1.25;
+    margin: 2rem 0 0.75rem;
+  }
+
+  .documentation h4 {
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    margin: 1.5rem 0 0.6rem;
+  }
+
+  .documentation p,
+  .documentation li {
+    max-inline-size: 68ch;
+  }
+
+  :where(.documentation) :is(ol, ul):not(.dl) {
+    padding-inline-start: 1.35rem;
+  }
+
+  :where(.documentation) :is(ol, ul):not(.dl) > li + li {
+    margin-block-start: 0.4rem;
+  }
+
+  /* Download Section */
+  .download-section {
+    background-color: var(--install-bg);
+    border: 1px solid var(--border-ui);
+    padding: clamp(1.5rem, 3.5vw, 2.25rem);
+  }
+
+  .download-section h2 {
+    margin-block-start: 0;
+  }
+
+  .download-section a {
+    color: var(--install-accent);
+  }
+
+  ul.dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    list-style: none;
+    padding: 0;
+    margin-block: 1.25rem;
+  }
+
+  ul.dl li {
+    margin: 0;
+  }
+
+  .dl-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 2.75rem;
+    padding-block: 0.5rem;
+    padding-inline: 1rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--install-accent);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out;
+  }
+
+  .dl-link:hover {
+    border-color: var(--install-accent);
+    background-color: var(--bg);
+    text-decoration: underline;
+  }
+
+  /* Accessible Code Blocks + Copy Buttons */
+  .code-block {
+    margin: 1.25rem 0;
+    border: 1px solid var(--border-ui);
+    background-color: var(--code-bg);
+  }
+
+  .code-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem 1rem;
+    flex-wrap: wrap;
+    padding: 0.65rem 1rem;
+    border-block-end: 1px solid var(--border-subtle);
+    background-color: var(--surface);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--fg);
+  }
+
+  .code-meta {
+    font-weight: 500;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+
+  .code-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .code-body .copy {
+    flex: none;
+    order: 1;
+    position: relative;
+    padding: 0.5rem 0.5rem 0 0;
+  }
+
+  .code-body pre {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    border: 0;
+    background:
+      linear-gradient(to right, var(--code-bg) 30%, transparent) left / 1.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--code-bg) 30%, transparent) right / 1.5rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, var(--shadow-scroll-edge), transparent) left / 0.75rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, var(--shadow-scroll-edge), transparent) right / 0.75rem 100% no-repeat scroll,
+      var(--code-bg);
+  }
+
+  .copy-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+    padding: 0.45rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    cursor: pointer;
+    transition: opacity 150ms ease-out, border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .copy-button:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+
+  .copy-button:active {
+    scale: 0.94;
+  }
+
+  .copy-button .ic-check {
+    display: none;
+  }
+
+  .copy-button[data-copied] .ic-copy {
+    display: none;
+  }
+
+  .copy-button[data-copied] .ic-check {
+    display: block;
+    color: var(--accent);
+  }
+
+  .copy-button[data-copied] {
+    border-color: var(--accent);
+  }
+
+  .copy-button[data-failed] {
+    border-color: var(--warn-border);
+  }
+
+  .copy .tip {
+    position: absolute;
+    inset-inline-end: calc(100% + 0.45rem);
+    inset-block-start: 50%;
+    translate: 0 -50%;
+    padding: 0.25rem 0.55rem;
+    background-color: var(--band-bg);
+    color: var(--band-fg);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 140ms ease-out;
+    z-index: 2;
+  }
+
+  .copy-button[data-copied] + .tip,
+  .copy-button[data-failed] + .tip {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    .code-body {
+      display: block;
+      position: relative;
+    }
+
+    .code-body .copy {
+      position: absolute;
+      inset-block-start: 0.5rem;
+      inset-inline-end: 0.5rem;
+      padding: 0;
+      z-index: 2;
+    }
+
+    .code-body pre {
+      padding-inline-end: 3.5rem;
+    }
+
+    .copy-button {
+      opacity: 0;
+    }
+
+    .copyable:hover .copy-button,
+    .copyable:focus-within .copy-button,
+    .copy-button:focus-visible,
+    .copy-button[data-copied],
+    .copy-button[data-failed] {
+      opacity: 1;
+    }
+  }
+
+  /* Install: collapsed by default, numbered stepper */
+  .install-details > summary {
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-block: 1rem;
+    border-block-end: 1px solid var(--border-ui);
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .install-details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .install-details > summary::after {
+    content: "+";
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .install-details[open] > summary::after {
+    content: "−";
+  }
+
+  .install-details > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  .install-details > summary .summary-meta {
+    font-size: 0.9375rem;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .install-body {
+    padding-block-start: 1.5rem;
+  }
+
+  ol.steps {
+    list-style: none;
+    counter-reset: step;
+    margin: 0 0 1.5rem;
+    padding: 0;
+  }
+
+  ol.steps > li {
+    position: relative;
+    counter-increment: step;
+    padding: 0 0 1.5rem 3.25rem;
+  }
+
+  ol.steps > li::before {
+    content: counter(step);
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border-radius: 50%;
+    background-color: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+
+  ol.steps > li::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 1.125rem;
+    inset-block: 2.5rem 0;
+    inline-size: 2px;
+    background-color: var(--border-ui);
+  }
+
+  ol.steps > li:last-child::after {
+    display: none;
+  }
+
+  /* Accordions (<details> + <summary>) */
+  .accordion {
+    margin-block: 1.75rem;
+  }
+
+  .doc-section > .accordion:first-child {
+    margin-block-start: 0;
+  }
+
+  .accordion-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-block-end: 0.75rem;
+  }
+
+  .accordion-header :is(h2, h3, h4) {
+    margin: 0;
+  }
+
+  .toggle-all,
+  .dialog-button {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.5rem;
+    padding-block: 0.4rem;
+    padding-inline: 0.85rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .toggle-all:hover,
+  .dialog-button:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+
+  .toggle-all:active,
+  .dialog-button:active {
+    scale: 0.97;
+  }
+
+  .toggle-all[aria-expanded="true"] .expand,
+  .toggle-all[aria-expanded="false"] .collapse {
+    display: none;
+  }
+
+  .accordion details {
+    border-block-start: 1px solid var(--border-ui);
+  }
+
+  .accordion details:last-of-type {
+    border-block-end: 1px solid var(--border-ui);
+  }
+
+  .accordion summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    min-block-size: 3rem;
+    padding-block: 0.75rem;
+    padding-inline: 0.25rem;
+    font-weight: 700;
+    color: var(--fg);
+    cursor: pointer;
+    transition: background-color 140ms ease-out;
+  }
+
+  .accordion summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .accordion summary:hover {
+    background-color: var(--surface);
+  }
+
+  .accordion summary::before {
+    content: "";
+    inline-size: 0.95em;
+    block-size: 0.95em;
+    flex: none;
+    background-color: currentColor;
+    mask: var(--chevron-icon) no-repeat center / contain;
+    forced-color-adjust: none;
+    rotate: -90deg;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .accordion summary::before {
+      transition: rotate 200ms ease-out;
+    }
+  }
+
+  .accordion details[open] > summary::before {
+    rotate: 0deg;
+  }
+
+  .summary-title {
+    font-size: 1.05rem;
+  }
+
+  .summary-meta {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .details-body {
+    padding-block: 0.25rem 1.25rem;
+    padding-inline-start: 1.6rem;
+  }
+
+  .details-body > :first-child {
+    margin-block-start: 0.25rem;
+  }
+
+  .details-body h3 {
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    margin: 1.5rem 0 0.6rem;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    .accordion details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+    }
+
+    .accordion details:not([open])::details-content {
+      block-size: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .accordion details::details-content {
+        transition: block-size, content-visibility, display;
+        transition-duration: 0.28s;
+        transition-timing-function: ease-in-out;
+        transition-behavior: allow-discrete;
+      }
+    }
+  }
+
+  /* Callouts */
+  .callout-notes {
+    margin-block: 1.25rem;
+    padding: 1rem 1.25rem 1rem 2.25rem;
+    border-inline-start: 3px solid var(--accent);
+    background-color: var(--surface);
+  }
+
+  .callout-warn {
+    margin-block: 1rem 0;
+    padding: 0.95rem 1.15rem;
+    border-inline-start: 4px solid var(--warn-border);
+    background-color: var(--warn-bg);
+  }
+
+  .callout-warn p {
+    margin: 0;
+  }
+
+  /* What's new & How to use */
+  .release-latest > h3 {
+    margin-block-start: 0.5rem;
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+
+  .whats-new-body .details-body > p:first-child {
+    margin-block-start: 0.25rem;
+  }
+
+  .whats-new-body > h3 {
+    padding-block-start: 1rem;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .whats-new-body > h3:first-child {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+
+  /* Footer License Link & Modal Dialog */
+  .footer-link-button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding-block: 0.25rem;
+    padding-inline: 0;
+    font: inherit;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.24em;
+    cursor: pointer;
+    transition: color 140ms ease-out;
+  }
+
+  .footer-link-button:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .license-dialog {
+    inline-size: min(42rem, calc(100dvw - 2rem));
+    max-block-size: min(44rem, calc(100dvh - 3rem));
+    padding: 0;
+    margin: auto;
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transform: scale(0.96);
+    }
+  }
+
+  .license-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .license-dialog::backdrop {
+    background-color: rgb(13 21 34 / 0);
+    backdrop-filter: blur(0px);
+    transition-property: background-color, backdrop-filter, display, overlay;
+    transition-duration: 0.22s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+
+  .license-dialog[open]:where(:not([data-closing])) {
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transform: scale(1);
+
+      @starting-style {
+        transform: scale(0.96);
+      }
+    }
+
+    &::backdrop {
+      background-color: rgb(13 21 34 / 0.58);
+      backdrop-filter: blur(2px);
+
+      @starting-style {
+        background-color: rgb(13 21 34 / 0);
+        backdrop-filter: blur(0px);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .license-dialog,
+    .license-dialog::backdrop {
+      transition-duration: 0.1s;
+    }
+  }
+
+  .dialog-header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-block-end: 1px solid var(--border-ui);
+    background-color: var(--surface);
+  }
+
+  .dialog-header h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+
+  .dialog-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+    padding: 0.45rem;
+    border: 1px solid var(--border-ui);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    cursor: pointer;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, scale 120ms ease-out;
+  }
+
+  .dialog-close:hover {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+
+  .dialog-close:active {
+    scale: 0.95;
+  }
+
+  .dialog-body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    padding: 1.25rem;
+    overflow-y: auto;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  .dialog-body p:first-child {
+    margin-block-start: 0;
+  }
+
+  .dialog-body p:last-child {
+    margin-block-end: 0;
+  }
+
+  .dialog-footer {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.85rem 1.25rem;
+    border-block-start: 1px solid var(--border-subtle);
+    background-color: var(--surface);
+  }
+
+  /* Back to Top Control */
+  .back-to-top {
+    position: fixed;
+    inset-block-end: 1.5rem;
+    inset-inline-end: 1.5rem;
+    z-index: 15;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-inline-size: 3rem;
+    min-block-size: 2.75rem;
+    padding-block: 0.5rem;
+    padding-inline: 0.9rem;
+    border: 1px solid var(--border-strong);
+    background-color: var(--surface-elevated);
+    color: var(--fg);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: var(--shadow);
+    transition: opacity 220ms ease-out, translate 220ms ease-out, visibility 220ms, background-color 140ms ease-out;
+  }
+
+  .back-to-top:hover {
+    background-color: var(--surface);
+    color: var(--accent);
+    border-color: var(--accent);
+    text-decoration: none;
+  }
+
+  @supports (container-type: scroll-state) {
+    .back-to-top {
+      visibility: hidden;
+      opacity: 0;
+      translate: 0 0.75rem;
+    }
+
+    @container root-scroll scroll-state(scrollable: top) {
+      .back-to-top {
+        visibility: visible;
+        opacity: 1;
+        translate: 0 0;
+      }
+    }
+  }
+
+  @supports not (container-type: scroll-state) {
+    html.has-scroll-observer:not(.is-scrolled) .back-to-top {
+      visibility: hidden;
+      opacity: 0;
+      translate: 0 0.75rem;
+    }
+  }
+}
+
+@layer utilities {
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  .skip-link:focus-visible {
+    position: fixed;
+    inset-block-start: 0.75rem;
+    inset-inline-start: 0.75rem;
+    z-index: 40;
+    padding: 0.65rem 1rem;
+    background-color: var(--button);
+    color: #ffffff;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  @media (forced-colors: active) {
+    .band,
+    .download-section,
+    .blueprint,
+    .map-link,
+    .btn-primary,
+    .copy-button,
+    .back-to-top,
+    .menu-button,
+    .theme-toggle,
+    .repo-link,
+    .dl-link,
+    .toggle-all,
+    .dialog-button,
+    .dialog-close,
+    .license-dialog,
+    .code-block {
+      border: 1px solid ButtonBorder;
+    }
+
+    .site-menu a:is(:target-current, .target-current) {
+      border-block-end-color: Highlight;
+    }
+
+    :where(a:any-link, button, summary, [tabindex]):focus-visible {
+      outline: 3px solid Highlight;
+    }
+  }
+}
+  /* How to use chapter */
+  .howto .lead-sm {
+    color: var(--muted);
+    margin: 0 0 0.75rem;
+    max-inline-size: 70ch;
+  }
+  .howto > h3 {
+    margin-block: 2rem 0.75rem;
+  }
+  .howto-group {
+    margin-block-start: 1.5rem;
+  }
+  .howto-group > summary {
+    font-size: 1.25rem;
+  }
+  .howto-group > .install-body > ol.steps {
+    margin-block-start: 1.25rem;
+  }
+  .howto-tool {
+    padding-block: 2rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .howto-tool h3 {
+    margin: 0 0 0.35rem;
+  }
+  .howto-tool > p {
+    color: var(--muted);
+    margin: 0 0 1rem;
+    max-inline-size: 70ch;
+  }
+  .howto-tool h4 {
+    font-size: 0.95rem;
+    margin: 1.25rem 0 0.5rem;
+    color: var(--fg);
+  }
+  .howto-tool ul {
+    color: var(--muted);
+    padding-inline-start: 1.25rem;
+  }
+  .howto-tool ul li + li {
+    margin-block-start: 0.4rem;
+  }
+  @media (max-width: 40rem) {
+    .doc-section .code-block {
+      margin-inline: calc(-1 * var(--gutter) + 0.25rem);
+    }
+    .doc-section pre {
+      font-size: 0.78rem;
+      padding-inline: 0.6rem;
+    }
+  }
+  ol.steps > li > pre {
+    margin-inline-start: -1.5rem;
+  }
+  .doc-section pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+/* CodePicture additions (the rest of this stylesheet mirrors Prompt-suite's site) */
+@layer components {
+  .status-pill {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--border-ui);
+    color: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+
+  .tag-planned {
+    border-color: var(--warn-border);
+    background-color: var(--warn-bg);
+    color: var(--fg);
+  }
+
+  .roadmap {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    border-inline-start: 2px solid var(--border-ui);
+  }
+
+  .roadmap-item {
+    position: relative;
+    padding: 0 0 1rem 1.25rem;
+  }
+
+  .roadmap-item::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -7px;
+    inset-block-start: 0.45rem;
+    inline-size: 12px;
+    block-size: 12px;
+    background-color: var(--bg);
+    border: 2px solid var(--accent);
+  }
+
+  .roadmap-item h3 {
+    margin: 0 0 0.25rem;
+  }
+
+  .roadmap-item p {
+    margin: 0;
+  }
+
+  .diagram-figure {
+    margin: 1rem 0 1.5rem;
+    padding: 1rem;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-elevated);
+  }
+
+  .diagram-figure figcaption {
+    margin-block-start: 0.75rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .overlay-diagram {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    max-inline-size: 640px;
+    margin-inline: auto;
+  }
+
+  .d-module { fill: var(--surface); stroke: var(--border-ui); stroke-dasharray: 4 3; }
+  .d-module-label { fill: var(--muted); font: 700 12px system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
+  .d-node { fill: var(--surface-elevated); stroke: var(--border-strong); }
+  .d-changed { fill: #ffe08a; stroke: #b58900; }
+  .d-added { fill: #b7eb8f; stroke: #389e0d; }
+  .d-text { fill: var(--fg); font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; text-anchor: middle; }
+  .d-on-color { fill: #142033; }
+  .d-edge { fill: none; stroke: var(--fg); stroke-width: 1.5; }
+  .d-likely { stroke-dasharray: 6 4; }
+  .d-arrow { fill: var(--fg); }
+  .d-edge-label { fill: var(--muted); font: italic 12px system-ui, sans-serif; }
+
+  .key {
+    display: inline-block;
+    padding: 0 0.4rem;
+    margin-inline-end: 0.35rem;
+    color: #142033;
+    font-size: 0.8125rem;
+  }
+
+  .key-changed { background-color: #ffe08a; border: 1px solid #b58900; }
+  .key-added { background-color: #b7eb8f; border: 1px solid #389e0d; }
+
+  .table-wrap {
+    overflow-x: auto;
+  }
+
+  .table-wrap table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+
+  .table-wrap th,
+  .table-wrap td {
+    padding: 0.5rem 0.75rem;
+    border-block-end: 1px solid var(--border-subtle);
+    text-align: start;
+    vertical-align: top;
+  }
+}
+</style>
+<noscript><style>.theme-toggle,.copy,.toggle-all{display:none}</style></noscript>
+</head>
+<body id="top">
+<svg class="svg-defs" aria-hidden="true">
+  <symbol id="ps-ic-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+    <rect x="5.5" y="5.5" width="8" height="8" rx="1"/>
+    <path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/>
+  </symbol>
+  <symbol id="ps-ic-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M3 8.5l3.2 3.2L13 4.8"/>
+  </symbol>
+</svg>
+
+<div class="scroll-progress" aria-hidden="true"></div>
+<div class="scroll-sentinel" aria-hidden="true"></div>
+<a class="skip-link visually-hidden" href="#main-content">Skip to main content</a>
+
+<header class="site-header">
+  <div class="header-chrome">
+    <div class="header-inner">
+      <a class="brand" href="#top">
+        <svg class="brand-mark" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+          <g id="cp-logo-mark">
+            <rect width="32" height="32" fill="var(--button)"/>
+            <path d="M10 10 L22 10 M10 10 L16 22 M22 10 L16 22" stroke="#fff" stroke-width="1.75" fill="none"/>
+            <rect x="6" y="6" width="8" height="8" fill="#fff"/>
+            <rect x="18" y="6" width="8" height="8" fill="#fff"/>
+            <rect x="12" y="18" width="8" height="8" fill="#ffd166"/>
+          </g>
+        </svg>
+        <span>CodePicture</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <button class="menu-button" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M2 4h12M2 8h12M2 12h12"/>
+          </svg>
+          <span>Menu</span>
+        </button>
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="#features">Features</a></li>
+          <li><a href="#how-it-works">How it works</a></li>
+          <li><a href="#roadmap">Roadmap</a></li>
+          <li><a href="#interfaces">Interfaces</a></li>
+          <li><a href="#security">Security</a></li>
+          <li><a href="#docs">Docs</a></li>
+          <li class="menu-repo-item"><a href="https://github.com/lunaai-lab/code-picture">View on GitHub <span aria-hidden="true">↗</span></a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" id="theme-toggle">
+          <span class="theme-opt-to-dark">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M13.5 9.8A5.8 5.8 0 0 1 6.2 2.5a6 6 0 1 0 7.3 7.3Z"/>
+            </svg>
+            <span class="visually-hidden">Switch to dark theme</span>
+          </span>
+          <span class="theme-opt-to-light">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <circle cx="8" cy="8" r="3.2"/>
+              <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/>
+            </svg>
+            <span class="visually-hidden">Switch to light theme</span>
+          </span>
+        </button>
+        <a class="repo-link" href="https://github.com/lunaai-lab/code-picture">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.63 5.47 7.7.4.08.55-.18.55-.39v-1.36c-2.23.5-2.7-1.1-2.7-1.1-.36-.95-.89-1.2-.89-1.2-.73-.51.06-.5.06-.5.81.06 1.24.85 1.24.85.72 1.26 1.88.9 2.34.69.07-.53.28-.9.51-1.11-1.78-.21-3.65-.91-3.65-4.02 0-.89.31-1.61.82-2.18-.08-.21-.36-1.03.08-2.15 0 0 .67-.22 2.2.83A7.4 7.4 0 0 1 8 4.93c.68 0 1.36.09 2 .27 1.53-1.05 2.2-.83 2.2-.83.44 1.12.16 1.94.08 2.15.51.57.82 1.29.82 2.18 0 3.12-1.87 3.81-3.65 4.02.29.25.54.73.54 1.47v2.18c0 .21.15.47.55.39C13.71 14.76 16 11.72 16 8.13 16 3.64 12.42 0 8 0Z"/>
+          </svg>
+          <span>View on GitHub</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="page-main">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="status-pill"><span class="tag tag-planned">In development</span> Spec agreed, v0.1 CLI being built</p>
+      <h1 id="main-content" tabindex="-1">See the change.<br><span>Before you read the diff.</span></h1>
+      <p class="lead">CodePicture turns a Python pull request into a diagram. It shows which functions the change adds, changes or deletes, who calls them, and what they call, so reviewers can answer “what does this touch?” in seconds instead of minutes of scrolling.</p>
+      <div class="actions">
+        <a class="btn-primary" href="#roadmap">See the roadmap <span aria-hidden="true">↓</span></a>
+        <a class="btn-secondary" href="https://github.com/lunaai-lab/code-picture">View on GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+      <ul class="hero-meta" role="list">
+        <li>Python 3.11+</li>
+        <li>Zero runtime dependencies</li>
+        <li>Parses code, never runs it</li>
+      </ul>
+    </div>
+
+    <figure class="blueprint">
+      <figcaption class="blueprint-head">
+        <span>CodePicture / release plan</span>
+        <span>4 releases</span>
+      </figcaption>
+      <ul class="map" role="list" aria-label="CodePicture release plan">
+        <li class="cli">
+          <a class="map-link" href="#release-v01">
+            <strong>v0.1 · CLI</strong>
+            <small>Diff overlay · repo map · Mermaid + zoomable HTML</small>
+          </a>
+        </li>
+        <li>
+          <a class="map-link" href="#release-v02">
+            <strong>v0.2 · /code-picture</strong>
+            <small>Claude Code command</small>
+          </a>
+        </li>
+        <li>
+          <a class="map-link" href="#release-v03">
+            <strong>v0.3 · GitHub Action</strong>
+            <small>Sticky PR comment</small>
+          </a>
+        </li>
+        <li>
+          <a class="map-link" href="#release-v04">
+            <strong>v0.4 · Rendered files</strong>
+            <small>SVG · PNG · PDF</small>
+          </a>
+        </li>
+        <li class="soon">Type-aware calls and more languages later.</li>
+      </ul>
+      <div class="blueprint-foot">
+        <span>Planned, not yet released</span>
+        <span>Python first</span>
+      </div>
+    </figure>
+  </section>
+
+  <section class="band">
+    <h2>Diffs are lists. Code is a graph.</h2>
+    <p>A diff shows files one after another. Reviewers have to rebuild the structure in their heads, and large PRs get rubber-stamped because understanding them costs too much. CodePicture draws the structure for them.</p>
+  </section>
+
+  <section id="features" tabindex="-1" class="section">
+    <h2 class="section-title">One analysis.<br>Several ways to see it.</h2>
+    <p class="note">Everything below is planned. Nothing has been released yet; each card names the release that brings it.</p>
+    <ul class="tool-grid" role="list">
+      <li class="tool-card"><h3>PR diff overlay <span class="tag">v0.1</span></h3><p>Changed, added and deleted functions plus one hop of callers and callees between two refs. Callers of deleted code stay visible.</p><a class="tool-card-link" href="#how-it-works">How it works <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Working-tree view <span class="tag">v0.1</span></h3><p>Committed branch work plus staged, unstaged and new untracked <code>.py</code> files, compared with the default branch.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Repo map <span class="tag">v0.1</span></h3><p>A module-level graph of the whole repository, built from the same analysis.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Mermaid + zoomable HTML <span class="tag">v0.1</span></h3><p>Mermaid that GitHub renders natively, and an offline HTML page with zoom, fit and node search. <code>clean</code> or hand-drawn <code>sketch</code> style.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Claude Code command <span class="tag">v0.2</span></h3><p><code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>GitHub Action <span class="tag">v0.3</span></h3><p>One sticky PR comment per pull request with the diagram, an unresolved-call count and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">v0.4</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
+    </ul>
+  </section>
+
+  <div class="documentation">
+    <section id="how-it-works" tabindex="-1" class="doc-section">
+      <h2>How it works</h2>
+      <figure class="diagram-figure">
+        <svg class="overlay-diagram" viewBox="0 0 640 260" role="img" aria-labelledby="overlay-title overlay-desc">
+          <title id="overlay-title">Example PR overlay</title>
+          <desc id="overlay-desc">Inside module billing, calc_total is changed. It calls apply_discount and the newly added tax_rate. checkout.submit_order calls calc_total. api.invoice_view likely calls calc_total, shown as a dashed edge.</desc>
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 Z" class="d-arrow"/>
+            </marker>
+          </defs>
+          <rect class="d-module" x="300" y="20" width="320" height="220"/>
+          <text class="d-module-label" x="314" y="42">billing</text>
+          <rect class="d-node" x="20" y="60" width="200" height="44"/>
+          <text class="d-text" x="120" y="87">checkout.submit_order</text>
+          <rect class="d-node" x="20" y="160" width="200" height="44"/>
+          <text class="d-text" x="120" y="187">api.invoice_view</text>
+          <rect class="d-node d-changed" x="320" y="110" width="120" height="44"/>
+          <text class="d-text d-on-color" x="380" y="137">calc_total</text>
+          <rect class="d-node" x="480" y="60" width="130" height="44"/>
+          <text class="d-text" x="545" y="87">apply_discount</text>
+          <rect class="d-node d-added" x="480" y="160" width="130" height="44"/>
+          <text class="d-text d-on-color" x="545" y="187">tax_rate</text>
+          <path class="d-edge" d="M220 82 L318 124" marker-end="url(#arrow)"/>
+          <path class="d-edge d-likely" d="M220 182 L318 142" marker-end="url(#arrow)"/>
+          <text class="d-edge-label" x="262" y="176">likely</text>
+          <path class="d-edge" d="M440 124 L478 88" marker-end="url(#arrow)"/>
+          <path class="d-edge" d="M440 142 L478 176" marker-end="url(#arrow)"/>
+        </svg>
+        <figcaption>Illustration of the planned PR overlay: <span class="key key-changed">changed</span> <span class="key key-added">added</span> dashed = likely call (matched by a unique method name).</figcaption>
+      </figure>
+      <ol>
+        <li><strong>Collect files.</strong> Tracked <code>*.py</code> files from <code>git ls-files</code> (respects <code>.gitignore</code>), minus <code>exclude</code> globs.</li>
+        <li><strong>Parse both sides.</strong> Base and head are parsed with the stdlib <a href="https://docs.python.org/3/library/ast.html"><code>ast</code></a> module. Code is only parsed, never imported or run. Files that fail to parse are counted as skipped.</li>
+        <li><strong>Resolve calls.</strong> Direct names and imports become solid edges. Method calls with an unknown receiver match by name only when that name is unique in the repo, and are drawn dashed as “likely”. Builtin and stdlib method names are never name-matched.</li>
+        <li><strong>Map the diff.</strong> Changed line ranges map to the enclosing function or class. Module-level changes get one node per file.</li>
+        <li><strong>Select.</strong> Changed nodes plus one hop of callers and callees. Everything else collapses into module boxes, capped at 40 nodes by default.</li>
+        <li><strong>Never guess silently.</strong> Calls it cannot resolve are counted in a footer, such as “14 calls unresolved”.</li>
+      </ol>
+    </section>
+
+    <section id="roadmap" tabindex="-1" class="doc-section">
+      <h2>Roadmap</h2>
+      <p>Each release ships in its own implementation pull request. Status as of December 2026.</p>
+      <ol class="roadmap" role="list">
+        <li id="release-v01" class="roadmap-item">
+          <h3>v0.1 · CLI <span class="tag tag-planned">In progress</span></h3>
+          <p><code>codepicture diff</code> and <code>codepicture map</code>, the working-tree view, Mermaid and zoomable HTML output, <code>clean</code> and <code>sketch</code> styles.</p>
+        </li>
+        <li id="release-v02" class="roadmap-item">
+          <h3>v0.2 · <code>/code-picture</code> command <span class="tag">Planned</span></h3>
+          <p>A thin Claude Code skill that runs the CLI on your working tree, installed with <code>codepicture install-skill</code>.</p>
+        </li>
+        <li id="release-v03" class="roadmap-item">
+          <h3>v0.3 · GitHub Action <span class="tag">Planned</span></h3>
+          <p><code>--format comment</code> and an example workflow that posts one sticky comment per PR. Starts the internal pilot.</p>
+        </li>
+        <li class="roadmap-item">
+          <h3>Pilot review <span class="tag">Planned</span></h3>
+          <p>After 10 to 20 reviewed PRs, review the 👍 / 👎 reactions and “what was missing?” replies, then continue, change course or stop.</p>
+        </li>
+        <li id="release-v04" class="roadmap-item">
+          <h3>v0.4 · Rendered files <span class="tag">Planned</span></h3>
+          <p>SVG, PNG and PDF through <code>pip install codepicture[render]</code>, which also needs Node and mermaid-cli.</p>
+        </li>
+        <li class="roadmap-item">
+          <h3>Later <span class="tag">Ideas</span></h3>
+          <p>Type-aware call resolution (Jedi or Pyright) if feedback shows missing edges, more languages through tree-sitter, and per-commit views.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="interfaces" tabindex="-1" class="doc-section deferred-section">
+      <h2>Interfaces</h2>
+      <div class="callout-warn"><p><strong>Preview.</strong> These commands describe the agreed design. They do not work yet, and flags may change before each release.</p></div>
+
+      <h3 id="cli">CLI <span class="tag">v0.1</span></h3>
+      <figure class="code-block copyable">
+        <figcaption id="cap-cli" class="code-head">
+          <span>codepicture</span>
+          <span class="code-meta">Planned for v0.1</span>
+        </figcaption>
+        <div class="code-body">
+          <span class="copy">
+            <button type="button" class="copy-button" command="--copy" commandfor="code-cli" aria-label="Copy CLI examples">
+              <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+              <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+            </button>
+            <span class="tip" role="status"></span>
+          </span>
+          <pre role="region" aria-labelledby="cap-cli" tabindex="0"><code id="code-cli">codepicture diff . --base main --head HEAD      # PR overlay between two refs
+codepicture diff . --head WORKTREE              # committed + uncommitted work vs default branch
+codepicture diff . --base HEAD --head WORKTREE  # only uncommitted changes
+codepicture map  .                              # repo map
+codepicture diff . --head WORKTREE --format html --style sketch --open</code></pre>
+        </div>
+      </figure>
+
+      <h3 id="claude-code">Claude Code command <span class="tag">v0.2</span></h3>
+      <figure class="code-block copyable">
+        <figcaption id="cap-cc" class="code-head">
+          <span>/code-picture</span>
+          <span class="code-meta">Planned for v0.2</span>
+        </figcaption>
+        <div class="code-body">
+          <span class="copy">
+            <button type="button" class="copy-button" command="--copy" commandfor="code-cc" aria-label="Copy Claude Code command examples">
+              <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
+              <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
+            </button>
+            <span class="tip" role="status"></span>
+          </span>
+          <pre role="region" aria-labelledby="cap-cc" tabindex="0"><code id="code-cc">/code-picture                        # working tree vs default branch
+/code-picture --base HEAD            # only uncommitted changes
+/code-picture --style sketch --open  # open the hand-drawn HTML
+/code-picture map                    # repo map</code></pre>
+        </div>
+      </figure>
+      <p>The command only runs <code>codepicture</code>, only when you type it, and writes output to a temp folder, never into the repo.</p>
+
+      <h3 id="action">GitHub Action <span class="tag">v0.3</span></h3>
+      <ul>
+        <li>Runs on <code>pull_request</code> for changes to <code>**.py</code>, with <code>contents: read</code> and <code>pull-requests: write</code>. Never <code>pull_request_target</code>.</li>
+        <li>Posts one sticky comment, updated on each push, with the diagram, the head SHA it was built from, an unresolved-call footer and a 👍 / 👎 feedback prompt.</li>
+        <li>Uploads the HTML (and, from v0.4, SVG, PNG, PDF) as a workflow artifact to download.</li>
+        <li>Large PRs collapse into module boxes with a folded table; past GitHub’s comment size limit it posts a summary only.</li>
+      </ul>
+
+      <h3 id="outputs">Outputs and styles</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Format</th><th scope="col">Release</th><th scope="col">Notes</th></tr></thead>
+          <tbody>
+            <tr><td>Mermaid</td><td>v0.1</td><td>Pure Python. Renders natively on GitHub.</td></tr>
+            <tr><td>HTML</td><td>v0.1</td><td>Zoom, fit and node search. Bundles a pinned mermaid.js, so it works offline with no CDN.</td></tr>
+            <tr><td>PR comment</td><td>v0.3</td><td>Always the <code>clean</code> style.</td></tr>
+            <tr><td>SVG, PNG, PDF</td><td>v0.4</td><td>Optional <code>codepicture[render]</code> extra plus Node and mermaid-cli.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="security" tabindex="-1" class="doc-section deferred-section">
+      <h2>Security and scope</h2>
+      <ul>
+        <li>The analysed code is parsed with <code>ast</code>. It is never imported or executed.</li>
+        <li>No runtime dependencies. Rendering to SVG, PNG and PDF lives in an optional extra.</li>
+        <li>The planned Action uses <code>pull_request</code> with minimal permissions, never <code>pull_request_target</code>.</li>
+        <li>CI pins every GitHub Action to a full commit SHA, hash-locks its tools, and runs a red-flag scan on every change. See <a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/ci.md">CI and releases</a>.</li>
+        <li>v0 targets Luna.AI Lab’s internal Python repositories. Fork PRs, public repos and other languages are out of scope for now.</li>
+      </ul>
+    </section>
+
+    <section id="docs" tabindex="-1" class="doc-section deferred-section">
+      <h2>Design documents</h2>
+      <ul>
+        <li><a href="https://github.com/lunaai-lab/code-picture#readme">README</a>: problem, users, scope and interfaces.</li>
+        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0001-v0-scope-and-architecture.md">ADR 0001</a>: v0 scope and architecture.</li>
+        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0002-v0.1-implementation-decisions.md">ADR 0002</a>: v0.1 implementation decisions.</li>
+        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0003-local-worktree-and-claude-code-command.md">ADR 0003</a>: working-tree view, Claude Code command and release order.</li>
+        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/plan/v0.1-implementation-plan.md">v0.1 implementation plan</a>.</li>
+        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/CHANGELOG.md">Changelog</a>.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<a class="back-to-top" href="#top">
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+    <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/>
+  </svg>
+  <span class="visually-hidden">Back to </span>Top
+</a>
+
+<footer class="site-footer">
+  <strong class="brand-foot">
+    <svg class="brand-mark" width="18" height="18" viewBox="0 0 32 32" aria-hidden="true"><use href="#cp-logo-mark"/></svg>
+    CodePicture
+  </strong>
+  <span><button type="button" class="footer-link-button" command="show-modal" commandfor="license-dialog">MIT licensed</button> · Developed by Luna.AI Lab 2026.</span>
+  <a href="https://github.com/lunaai-lab/code-picture">View on GitHub <span aria-hidden="true">↗</span></a>
+</footer>
+
+<dialog id="license-dialog" class="license-dialog" closedby="any" aria-labelledby="license-dialog-title">
+  <div class="dialog-header">
+    <h1 id="license-dialog-title">MIT License</h1>
+    <form method="dialog">
+      <button type="submit" class="dialog-close" aria-label="Close MIT License dialog" autofocus>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5"/>
+        </svg>
+      </button>
+    </form>
+  </div>
+  <div class="dialog-body">
+    <p>Copyright (c) 2026 Luna.AI Lab</p>
+    <p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the &quot;Software&quot;), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+    <p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+    <p>THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+  </div>
+  <div class="dialog-footer">
+    <form method="dialog">
+      <button type="submit" class="dialog-button">Close</button>
+    </form>
+  </div>
+</dialog>
+
+<script type="module">
+const THEME_KEY = "cp-theme";
+const meta = document.querySelector('meta[name="color-scheme"]');
+const themeToggle = document.getElementById("theme-toggle");
+
+const systemScheme = () => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+const activeScheme = () => {
+  const c = meta?.content;
+  return c === "dark" || c === "light" ? c : systemScheme();
+};
+
+if (themeToggle && meta) {
+  themeToggle.addEventListener("click", () => {
+    const target = activeScheme() === "dark" ? "light" : "dark";
+    const sys = systemScheme();
+    if (target === sys) {
+      try { localStorage.removeItem(THEME_KEY); } catch {}
+      meta.content = "light dark";
+    } else {
+      try { localStorage.setItem(THEME_KEY, target); } catch {}
+      meta.content = target;
+    }
+  });
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === THEME_KEY) {
+      meta.content = e.newValue === "light" || e.newValue === "dark" ? e.newValue : "light dark";
+    }
+  });
+}
+
+// Responsive navigation (inline when fits, popover when narrow)
+const header = document.querySelector(".site-header");
+const headerInner = header?.querySelector(".header-inner");
+const siteMenu = document.getElementById("site-menu");
+const menuBtn = header?.querySelector(".menu-button");
+const nativePopover = Object.hasOwn(HTMLElement.prototype, "popover");
+
+if (header && headerInner && siteMenu && menuBtn) {
+  let lastFailedWidth = 0;
+  let measuring = false;
+
+  const isMenuOpen = () =>
+    siteMenu.matches(":popover-open") || siteMenu.classList.contains(":popover-open");
+
+  const closeMenu = () => {
+    if (nativePopover && siteMenu.hasAttribute("popover")) {
+      try { if (siteMenu.matches(":popover-open")) siteMenu.hidePopover(); } catch {}
+    } else {
+      siteMenu.classList.remove(":popover-open");
+      menuBtn.setAttribute("aria-expanded", "false");
+    }
+  };
+
+  const updateNavLayout = (force = false) => {
+    if (measuring) return;
+    const currentlyWide = header.classList.contains("is-wide");
+    const currentWidth = header.clientWidth;
+    if (!force && !currentlyWide && lastFailedWidth && currentWidth <= lastFailedWidth) {
+      return;
+    }
+
+    measuring = true;
+    const wasOpen = isMenuOpen();
+    header.classList.add("is-measuring", "is-wide");
+    siteMenu.classList.remove(":popover-open");
+    siteMenu.removeAttribute("popover");
+
+    const fits = headerInner.scrollWidth <= headerInner.clientWidth;
+
+    if (fits) {
+      lastFailedWidth = 0;
+      menuBtn.setAttribute("aria-expanded", "false");
+    } else {
+      lastFailedWidth = currentWidth;
+      header.classList.remove("is-wide");
+      siteMenu.setAttribute("popover", "auto");
+      if (wasOpen) {
+        if (nativePopover) {
+          try { siteMenu.showPopover(); } catch {}
+        } else {
+          siteMenu.classList.add(":popover-open");
+          menuBtn.setAttribute("aria-expanded", "true");
+        }
+      }
+    }
+
+    requestAnimationFrame(() => {
+      header.classList.remove("is-measuring");
+      measuring = false;
+    });
+  };
+
+  if (!nativePopover) {
+    menuBtn.setAttribute("aria-expanded", "false");
+    menuBtn.addEventListener("click", () => {
+      if (header.classList.contains("is-wide")) return;
+      const open = siteMenu.classList.toggle(":popover-open");
+      menuBtn.setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && siteMenu.classList.contains(":popover-open")) {
+        closeMenu();
+        menuBtn.focus();
+      }
+    });
+    document.addEventListener("click", (e) => {
+      if (!header.classList.contains("is-wide") && siteMenu.classList.contains(":popover-open")) {
+        if (!siteMenu.contains(e.target) && !menuBtn.contains(e.target)) {
+          closeMenu();
+        }
+      }
+    });
+  }
+
+  siteMenu.addEventListener("click", (e) => {
+    if (e.target.closest("a") && !header.classList.contains("is-wide")) {
+      closeMenu();
+    }
+  });
+
+  const ro = new ResizeObserver(() => updateNavLayout(false));
+  ro.observe(header);
+  updateNavLayout(true);
+  if (document.fonts?.ready) {
+    document.fonts.ready.then(() => updateNavLayout(true));
+  }
+}
+
+// Copy buttons (Invoker Commands + click fallback)
+const copyTimers = new WeakMap();
+let lastCopyMessage = "";
+
+function reportCopy(button, ok) {
+  const tip = button.nextElementSibling;
+  clearTimeout(copyTimers.get(button));
+  button.removeAttribute("data-copied");
+  button.removeAttribute("data-failed");
+  let message = ok ? "Copied" : "Copy failed";
+  if (message === lastCopyMessage) message += "\u00A0";
+  lastCopyMessage = message;
+  if (tip) tip.textContent = "";
+  void button.offsetWidth;
+  button.setAttribute(ok ? "data-copied" : "data-failed", "");
+  requestAnimationFrame(() => {
+    if (tip) tip.textContent = message;
+  });
+  copyTimers.set(button, setTimeout(() => {
+    button.removeAttribute("data-copied");
+    button.removeAttribute("data-failed");
+    if (tip) tip.textContent = "";
+  }, 2000));
+}
+
+function legacyCopy(text) {
+  const previousFocus = document.activeElement;
+  const field = Object.assign(document.createElement("textarea"), { value: text });
+  field.setAttribute("readonly", "");
+  field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
+  document.body.append(field);
+  field.select();
+  try {
+    return document.execCommand("copy");
+  } finally {
+    field.remove();
+    previousFocus?.focus({ preventScroll: true });
+  }
+}
+
+async function copyTarget(button, target) {
+  const text = target.matches("input, textarea") ? target.value : target.innerText.trim();
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    reportCopy(button, true);
+  } catch {
+    if (legacyCopy(text)) {
+      reportCopy(button, true);
+    } else {
+      reportCopy(button, false);
+    }
+  }
+}
+
+function toggleAccordionAll(button, accordion) {
+  const expand = button.getAttribute("aria-expanded") !== "true";
+  for (const details of accordion.querySelectorAll(":scope > details")) {
+    details.open = expand;
+  }
+  button.setAttribute("aria-expanded", String(expand));
+}
+
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) {
+    return false;
+  }
+  const probe = document.createElement("div");
+  probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = "none";
+  supportsDisplayTransition = getComputedStyle(probe).display === "block";
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return Boolean(window.CSS?.supports?.("overlay", "auto") && canTransitionDisplay());
+}
+
+async function closeTopLayer(dialog) {
+  if (!dialog.open) return;
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute("data-closing", "");
+    const animations = dialog.getAnimations({ subtree: true });
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 400)),
+      ]);
+    }
+    if (!dialog.hasAttribute("data-closing")) return;
+    dialog.removeAttribute("data-closing");
+  }
+  dialog.close();
+}
+
+if ("commandForElement" in HTMLButtonElement.prototype) {
+  const wiredTargets = new Set();
+  for (const button of document.querySelectorAll('button[command^="--"][commandfor]')) {
+    const target = button.commandForElement || document.getElementById(button.getAttribute("commandfor") || "");
+    if (!target || wiredTargets.has(target)) continue;
+    wiredTargets.add(target);
+    target.addEventListener("command", (event) => {
+      if (event.command === "--copy") {
+        copyTarget(event.source, target);
+      } else if (event.command === "--toggle-all") {
+        toggleAccordionAll(event.source, target);
+      }
+    });
+  }
+} else {
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented) return;
+    const button = event.target.closest("button[command][commandfor]");
+    if (!button) return;
+    const target = document.getElementById(button.getAttribute("commandfor") || "");
+    if (!target) return;
+    const cmd = button.getAttribute("command");
+    if (cmd === "--copy") {
+      copyTarget(button, target);
+    } else if (cmd === "--toggle-all") {
+      toggleAccordionAll(button, target);
+    } else if (cmd === "show-modal" && target instanceof HTMLDialogElement && !target.open) {
+      target.showModal();
+    } else if (cmd === "close" && target instanceof HTMLDialogElement && target.open) {
+      closeTopLayer(target);
+    }
+  });
+}
+
+document.addEventListener("toggle", (event) => {
+  if (!event.target.matches(".accordion > details")) return;
+  const accordion = event.target.parentElement;
+  const button = accordion?.querySelector('.toggle-all[command="--toggle-all"]');
+  if (!button) return;
+  const items = accordion.querySelectorAll(":scope > details");
+  const allOpen = Array.prototype.every.call(items, (d) => d.open);
+  button.setAttribute("aria-expanded", String(allOpen));
+}, true);
+
+// Auto-open collapsed <details> when navigated via hash links (hero map & tool list)
+function openTargetDetails(hash) {
+  if (!hash || hash.length < 2) return;
+  let id;
+  try {
+    id = decodeURIComponent(hash.slice(1));
+  } catch {
+    return;
+  }
+  const target = document.getElementById(id);
+  const details = target?.closest("details");
+  if (details && !details.open) {
+    details.open = true;
+  }
+}
+
+openTargetDetails(location.hash);
+window.addEventListener("hashchange", () => openTargetDetails(location.hash));
+document.addEventListener("click", (event) => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link) return;
+  openTargetDetails(link.getAttribute("href"));
+});
+
+// License modal dialog fallback behaviors (light-dismiss + exit transition + clean returnValue)
+const licenseDialog = document.getElementById("license-dialog");
+if (licenseDialog instanceof HTMLDialogElement) {
+  licenseDialog.addEventListener("close", () => {
+    licenseDialog.removeAttribute("data-closing");
+    licenseDialog.returnValue = "";
+  });
+
+  licenseDialog.addEventListener("cancel", (event) => {
+    if (!supportsTopLayerExit()) {
+      event.preventDefault();
+      closeTopLayer(licenseDialog);
+    }
+  });
+
+  licenseDialog.addEventListener("submit", (event) => {
+    if (event.target.closest('form[method="dialog"]') && !supportsTopLayerExit()) {
+      event.preventDefault();
+      closeTopLayer(licenseDialog);
+    }
+  });
+
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const isOutside = (event) => {
+      const r = licenseDialog.getBoundingClientRect();
+      return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    licenseDialog.addEventListener("pointerdown", (event) => {
+      pressedOutside = isOutside(event);
+    });
+    licenseDialog.addEventListener("pointerup", (event) => {
+      if (pressedOutside && isOutside(event)) {
+        closeTopLayer(licenseDialog);
+      }
+      pressedOutside = false;
+    });
+  }
+}
+
+// Scrollspy (CSS :target-current + aria-current sync, with IntersectionObserver fallback)
+const navLinks = Array.from(document.querySelectorAll('.site-menu a[href^="#"]'));
+if (navLinks.length) {
+  if (CSS.supports("scroll-target-group: auto")) {
+    const syncAriaCurrent = () => {
+      const currentLink = document.querySelector(".site-menu a:target-current");
+      for (const link of navLinks) {
+        link.setAttribute("aria-current", link === currentLink ? "true" : "false");
+      }
+    };
+    requestAnimationFrame(() => requestAnimationFrame(syncAriaCurrent));
+    window.addEventListener("load", () => requestAnimationFrame(syncAriaCurrent), { once: true });
+    setTimeout(syncAriaCurrent, 120);
+    siteMenu?.addEventListener("toggle", syncAriaCurrent);
+    document.addEventListener("scrollend", syncAriaCurrent);
+    let spyTimer;
+    document.addEventListener("scroll", () => {
+      clearTimeout(spyTimer);
+      spyTimer = setTimeout(syncAriaCurrent, 80);
+    }, { passive: true });
+  } else {
+    const sectionMap = new Map();
+    for (const link of navLinks) {
+      const id = link.getAttribute("href")?.slice(1);
+      const section = id ? document.getElementById(id) : null;
+      if (section) sectionMap.set(section, link);
+    }
+    const visible = new Set();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      if (!visible.size) return;
+      const activeSection = Array.from(visible).reduce((a, b) =>
+        Math.abs(a.getBoundingClientRect().top - 88) < Math.abs(b.getBoundingClientRect().top - 88) ? a : b
+      );
+      const activeLink = sectionMap.get(activeSection);
+      for (const link of navLinks) {
+        const isActive = link === activeLink;
+        link.classList.toggle("target-current", isActive);
+        link.setAttribute("aria-current", isActive ? "true" : "false");
+      }
+    }, { rootMargin: "-20% 0px -55% 0px", threshold: 0 });
+    for (const section of sectionMap.keys()) observer.observe(section);
+  }
+}
+
+// Scroll-state fallback + focus preservation for back-to-top
+const backToTop = document.querySelector(".back-to-top");
+const mainHeading = document.getElementById("main-content");
+if (backToTop && mainHeading) {
+  backToTop.addEventListener("focusout", (event) => {
+    if (!event.relatedTarget && getComputedStyle(backToTop).visibility === "hidden") {
+      mainHeading.focus({ preventScroll: true });
+    }
+  });
+}
+
+if (!CSS.supports("container-type: scroll-state")) {
+  const sentinel = document.querySelector(".scroll-sentinel");
+  if (sentinel) {
+    document.documentElement.classList.add("has-scroll-observer");
+    const sentinelObserver = new IntersectionObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      document.documentElement.classList.toggle("is-scrolled", !entry.isIntersecting);
+    });
+    sentinelObserver.observe(sentinel);
+  }
+}
+</script>
+</body>
+</html>

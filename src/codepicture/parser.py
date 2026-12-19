@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Iterable
+from dataclasses import replace
 
 from codepicture.models import (
     MODULE_LEVEL_NAME,
@@ -96,6 +97,94 @@ def _resolve_relative(module: str, is_package: bool, level: int, name: str | Non
     return ".".join(part for part in parts if part)
 
 
+_MAX_RETURNS = 3
+_LITERAL_TYPES = {
+    ast.List: "list",
+    ast.ListComp: "list",
+    ast.Dict: "dict",
+    ast.DictComp: "dict",
+    ast.Set: "set",
+    ast.SetComp: "set",
+    ast.Tuple: "tuple",
+    ast.JoinedStr: "str",
+    ast.Compare: "bool",
+}
+
+
+def _param(arg: ast.arg) -> str:
+    return f"{arg.arg}: {ast.unparse(arg.annotation)}" if arg.annotation else arg.arg
+
+
+def _own_nodes(node: _FuncDef) -> list[ast.AST]:
+    """Nodes of a function body, not of functions, lambdas or classes nested in it."""
+    found: list[ast.AST] = []
+    stack: list[ast.AST] = list(node.body)
+    while stack:
+        current = stack.pop()
+        found.append(current)
+        if not isinstance(current, (*_DEF_TYPES, ast.Lambda)):
+            stack.extend(ast.iter_child_nodes(current))
+    return found
+
+
+def _value_type(value: ast.expr) -> str:
+    """A best-effort name for what a `return` statement returns."""
+    if isinstance(value, ast.Constant):
+        return "None" if value.value is None else type(value.value).__name__
+    if isinstance(value, ast.Call):
+        name = _dotted(value.func)
+        if name is None:
+            return "?"
+        last = name.rsplit(".", 1)[-1]
+        return name if last[:1].isupper() else f"{name}()"  # Foo(...) vs helper(...)
+    if isinstance(value, ast.BinOp):
+        for side in (value.left, value.right):  # `total * 0.9` -> float
+            if isinstance(side, ast.Constant) and type(side.value) in (int, float):
+                return "float" if isinstance(side.value, float) else _value_type(value.left)
+        return _value_type(value.left)
+    if isinstance(value, ast.UnaryOp) and isinstance(value.op, ast.Not):
+        return "bool"
+    for literal, name in _LITERAL_TYPES.items():
+        if isinstance(value, literal):
+            return name
+    return _dotted(value) or "?"
+
+
+def _returns(node: _FuncDef) -> str:
+    """Annotated return type, else one inferred from return statements (marked `~`)."""
+    if node.returns is not None:
+        return ast.unparse(node.returns)
+    own = _own_nodes(node)
+    if any(isinstance(item, (ast.Yield, ast.YieldFrom)) for item in own):
+        return "~generator"
+    returns = sorted(
+        (item for item in own if isinstance(item, ast.Return)),
+        key=lambda item: (item.lineno, item.col_offset),
+    )
+    kinds = ["None" if item.value is None else _value_type(item.value) for item in returns]
+    if not kinds:
+        return "None"
+    unique = list(dict.fromkeys(kinds))
+    shown = " | ".join(unique[:_MAX_RETURNS]) + (" | ..." if len(unique) > _MAX_RETURNS else "")
+    return f"~{shown}"
+
+
+def _signature(node: _FuncDef, bound: bool, constructs: str) -> str:
+    """`(items: list, *, rate: float) → Decimal`, without self/cls."""
+    args = node.args
+    positional = [*args.posonlyargs, *args.args][1 if bound else 0 :]
+    params = [_param(arg) for arg in positional]
+    if args.vararg is not None:
+        params.append("*" + _param(args.vararg))
+    elif args.kwonlyargs:
+        params.append("*")
+    params += [_param(arg) for arg in args.kwonlyargs]
+    if args.kwarg is not None:
+        params.append("**" + _param(args.kwarg))
+    returns = constructs or _returns(node)
+    return f"({', '.join(params)}) → {returns}"
+
+
 class _Extractor:
     def __init__(self, info: ModuleInfo, line_count: int) -> None:
         self.info = info
@@ -147,17 +236,29 @@ class _Extractor:
         symbol_id = f"{info.module}.{qualname}"
         start, end = _span(node)
         kind = SymbolKind.METHOD if class_id else SymbolKind.FUNCTION
+        args = node.args
+        positional = [*args.posonlyargs, *args.args]
+        is_static = any(_dotted(dec) == "staticmethod" for dec in node.decorator_list)
+        bound = bool(class_id and positional and not is_static)
+        class_name = prefix.rstrip(".").rsplit(".", 1)[-1]
+        signature = _signature(node, bound, class_name if node.name == "__init__" else "")
         self._add_symbol(
             Symbol(
-                symbol_id, node.name, qualname, info.module, info.path, kind, start, end, class_id
+                symbol_id,
+                node.name,
+                qualname,
+                info.module,
+                info.path,
+                kind,
+                start,
+                end,
+                class_id,
+                signature,
             ),
             start,
             end,
         )
-        args = node.args
-        positional = [*args.posonlyargs, *args.args]
-        is_static = any(_dotted(dec) == "staticmethod" for dec in node.decorator_list)
-        if class_id and positional and not is_static:
+        if bound:
             info.first_params[symbol_id] = positional[0].arg
         local_names = info.local_names.setdefault(symbol_id, set())
         local_defs = info.local_defs.setdefault(symbol_id, set())
@@ -192,6 +293,7 @@ class _Extractor:
                 SymbolKind.CLASS,
                 start,
                 end,
+                signature=f"(...) → {node.name}",
             ),
             start,
             end,
@@ -249,11 +351,26 @@ class _Extractor:
                 self.info.calls.append(_call_site(node, caller, first_param))
 
 
+def _short(text: str, limit: int = 80) -> str:
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def _call_args(node: ast.Call) -> str:
+    """The call's arguments as written, e.g. `cart.items, rate=0.2`."""
+    parts = [ast.unparse(arg) for arg in node.args]
+    for keyword in node.keywords:
+        value = ast.unparse(keyword.value)
+        parts.append(f"{keyword.arg}={value}" if keyword.arg else f"**{value}")
+    return _short(", ".join(parts))
+
+
 def _call_site(node: ast.Call, caller: str, first_param: str | None) -> CallSite:
+    return replace(_call_target(node, caller, first_param), args=_call_args(node))
+
+
+def _call_target(node: ast.Call, caller: str, first_param: str | None) -> CallSite:
     func = node.func
-    text = ast.unparse(func)
-    if len(text) > 80:
-        text = text[:77] + "..."
+    text = _short(ast.unparse(func))
     line = node.lineno
     if isinstance(func, ast.Name):
         return CallSite(caller, ReceiverKind.BARE, (func.id,), line, text)

@@ -40,6 +40,7 @@ denylist_extra = ["handle"]
 src_roots = ["lib/"]
 base = "develop"
 untracked = false
+edge_labels = false
 """,
         )
     )
@@ -52,6 +53,7 @@ untracked = false
     assert config.src_roots == ("lib",)
     assert config.base == "develop"
     assert config.untracked is False
+    assert config.edge_labels is False
     assert config.formats_from_cli is False
 
 
@@ -75,6 +77,7 @@ def test_invalid_toml(tmp_path: Path) -> None:
         ({"depth": True}, "integer"),
         ({"style": 1}, "string"),
         ({"untracked": "yes"}, "true or false"),
+        ({"edge_labels": 1}, "edge_labels must be true or false"),
         ({"formats": ["comment"]}, "unknown format"),
         ({"formats": []}, "at least one format"),
         ({"style": "fancy"}, "unknown style"),

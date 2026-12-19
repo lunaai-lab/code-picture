@@ -86,7 +86,9 @@ def test_depth_controls_hops() -> None:
     assert target.group == "core"
     assert target.status is ChangeStatus.CHANGED
     assert target.title == "core.py:1"
-    assert ViewEdge("api.view", "core.target", EdgeKind.SOLID) in one.edges
+    edge = next(e for e in one.edges if (e.source, e.target) == ("api.view", "core.target"))
+    assert edge.kind is EdgeKind.SOLID
+    assert edge.label == ("no args", "() → ~leaf()")
 
 
 def test_cap_keeps_changed_then_callers_then_callees() -> None:
@@ -101,7 +103,7 @@ def test_cap_keeps_changed_then_callers_then_callees() -> None:
         ("leaf()", "callee"),
         ("schedule()", "caller"),
     ]
-    assert ViewEdge("core.target", "box:core", EdgeKind.SOLID) in view.edges
+    assert ViewEdge("core.target", "box:core", EdgeKind.SOLID) in view.edges  # no label
     assert ViewEdge("box:jobs", "core.target", EdgeKind.SOLID) in view.edges
     assert "1" not in view.footer_lines()[0]
     assert view.footer_lines()[-1] == "2 nodes collapsed past the node cap"
@@ -163,3 +165,31 @@ def test_map_empty_and_unresolved_label() -> None:
     assert view.empty_message == "No Python modules found."
     one = select_map(graph_of({"a.py": "def f(cb):\n    return cb()\n"}), max_nodes=5, title="m")
     assert one.footer_lines()[0] == "1 call unresolved repo-wide"
+
+
+def test_edge_label_counts_extra_calls() -> None:
+    graph = graph_of(
+        {
+            "m.py": """
+                def callee(a):
+                    return a
+
+                def one(x):
+                    return callee(x)
+
+                def two(x):
+                    callee(x)
+                    callee(x + 1)
+                    return callee(x + 2)
+                """
+        }
+    )
+    view = select_diff(
+        DiffGraph(graph=graph, status={"m.callee": ChangeStatus.CHANGED}),
+        max_nodes=40,
+        depth=1,
+        title="t",
+    )
+    labels = {(e.source, e.target): e.label for e in view.edges}
+    assert labels[("m.one", "m.callee")] == ("x", "(a) → ~a")
+    assert labels[("m.two", "m.callee")] == ("x (+2 more calls)", "(a) → ~a")

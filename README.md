@@ -277,6 +277,9 @@ untracked      = true           # WORKTREE: include new untracked .py files
 CI runs lint, strict type checks, tests with coverage, security guards and a release
 dry run on every PR. Releases are cut by bumping `__version__`. See [docs/ci.md](docs/ci.md).
 
+The project page lives in [docs/index.html](docs/index.html) and is published to
+GitHub Pages from `main` (see [docs/ci.md](docs/ci.md#project-site)).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

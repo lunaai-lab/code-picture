@@ -6,8 +6,11 @@ CodePicture turns a pull request into a diagram that shows which functions it ad
 changes, or deletes, who calls them, and what they call. The goal is to answer
 "what does this change touch?" in seconds instead of minutes of scrolling.
 
-> **Status:** spec agreed, nothing implemented yet. Key decisions are recorded in
-> [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md).
+> **Status:** spec and implementation plan agreed, nothing implemented yet. Key decisions are recorded in
+> [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md) and
+> [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md),
+> and the build blueprint lives in
+> [docs/plan/v0.1-implementation-plan.md](docs/plan/v0.1-implementation-plan.md).
 
 ## Problem
 
@@ -138,14 +141,15 @@ always uses `clean`, so it looks the same everywhere GitHub renders Mermaid.
 ### CLI
 
 ```bash
-codepicture diff PATH --base main --head HEAD   # PR overlay
+codepicture diff PATH --base main --head HEAD   # PR overlay (also supports --head WORKTREE)
 codepicture map  PATH                           # repo map
 
-  --format mermaid|html            # v0.2 adds svg|png|pdf; repeatable
+  --format mermaid|html|comment    # v0.2 adds svg|png|pdf; repeatable
   --style  clean|sketch
   --max-nodes 40
   --depth 1
-  --out DIR
+  --out DIR                        # omit to write a single format to stdout
+  --artifact-url URL               # optional workflow artifact link for --format comment
 ```
 
 ### Configuration
@@ -154,11 +158,13 @@ codepicture map  PATH                           # repo map
 
 ```toml
 [tool.codepicture]
-formats   = ["mermaid", "html"]
-style     = "clean"        # or "sketch"
-max_nodes = 40
-depth     = 1
-exclude   = ["tests/**", "vendor/**"]
+formats        = ["mermaid", "html"]
+style          = "clean"        # or "sketch"
+max_nodes      = 40
+depth          = 1
+exclude        = ["tests/**", "vendor/**"]
+denylist_extra = []             # optional extra method names to never name-match as likely
+src_roots      = []             # optional override; auto-detects "src/" + repo root
 ```
 
 ### GitHub Action

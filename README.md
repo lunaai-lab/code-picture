@@ -8,7 +8,8 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 
 > **Status:** spec and implementation plan agreed, nothing implemented yet. Key decisions are recorded in
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md) and
-> [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md),
+> [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md), and
+> [docs/adr/0003-local-worktree-and-claude-code-command.md](docs/adr/0003-local-worktree-and-claude-code-command.md),
 > and the build blueprint lives in
 > [docs/plan/v0.1-implementation-plan.md](docs/plan/v0.1-implementation-plan.md).
 
@@ -28,11 +29,14 @@ PRs are out of scope until the internal pilot succeeds.
 | Reviewer | Understand a PR quickly | PR overlay diagram in a PR comment |
 | Approver / lead | Judge risk before merging | Impacted callers, plus an unresolved-call count |
 | New contributor | Learn the layout | Repo map (byproduct of the same graph) |
+| Developer (with or without an AI agent) | See what they are changing right now, before committing | `/code-picture` in Claude Code, including uncommitted changes |
 
 ## Success criteria
 
 Qualitative, but captured on purpose:
 
+- The formal pilot starts with the Action in v0.3. Until then, collect informal notes from
+  local `codepicture` and `/code-picture` use.
 - Every diagram comment ends with a prompt: react 👍 / 👎 and reply "what was missing?".
 - After **10 to 20 reviewed PRs** on the pilot repo, review the reactions and replies and
   decide: continue, change course, or stop.
@@ -40,16 +44,32 @@ Qualitative, but captured on purpose:
 
 ## Scope
 
-### v0.1 (first release)
+Three releases, each built and reviewed in its own implementation PR
+([ADR 0003](docs/adr/0003-local-worktree-and-claude-code-command.md), Decision 4).
 
-1. **PR overlay** (`codepicture diff`): changed, added, and deleted functions plus one hop
-   of callers and callees.
-2. **Repo map** (`codepicture map`): module-level graph, built from the same analysis.
-3. **Outputs:** Mermaid and HTML.
-4. **Styles:** `clean` and `sketch` (`sketch` applies to HTML and files; PR comments are always `clean`).
-5. **GitHub Action:** posts one sticky comment per PR.
+### v0.1: CLI
 
-### v0.2
+1. **Diff overlay** (`codepicture diff`): changed, added, and deleted functions plus one hop
+   of callers and callees, between two refs.
+2. **Working-tree view** (`--head WORKTREE`): committed branch work plus staged, unstaged and
+   new untracked `.py` files, compared with the default branch.
+3. **Repo map** (`codepicture map`): module-level graph, built from the same analysis.
+4. **Outputs:** Mermaid and zoomable, offline HTML (`--open` opens it in the browser).
+5. **Styles:** `clean` and `sketch`.
+
+### v0.2: `/code-picture` Claude Code command
+
+- A thin Claude Code skill, `/code-picture [flags]`, that runs the CLI on the working tree,
+  shows the Mermaid and a short summary in chat, and writes (or `--open`s) the HTML.
+- `codepicture install-skill` installs it.
+
+### v0.3: GitHub Action
+
+- `--format comment` (sticky PR comment Markdown, always `clean`) plus `--artifact-url`.
+- Example workflow that posts one sticky comment per PR and uploads the HTML artifact.
+- Starts the pilot on Prompt-suite.
+
+### v0.4: rendered files
 
 - Rendered files: **SVG, PNG, PDF** through an optional extra (`pip install codepicture[render]`).
   The extra only adds the Python glue. It also needs Node and
@@ -104,7 +124,7 @@ Qualitative, but captured on purpose:
 6. **Overflow:** nodes past the cap collapse into module boxes and are listed in a
    folded `<details>` table under the diagram. If the comment would exceed GitHub's
    65,536-character limit, post a summary table only.
-7. **Render:** Mermaid text, HTML, and (v0.2) SVG, PNG, PDF.
+7. **Render:** Mermaid text, HTML, PR comment (v0.3), and (v0.4) SVG, PNG, PDF.
 
 Example PR overlay:
 
@@ -125,8 +145,8 @@ flowchart LR
 | Format | Release | How |
 |--------|---------|-----|
 | Mermaid (`.mmd` / Markdown) | v0.1 | Pure Python. Renders natively on GitHub ([docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)). |
-| HTML | v0.1 | Self-contained page with a **bundled, pinned mermaid.js** (MIT, a few MB) so it works offline and with no CDN. The Python code stays dependency-free; the JS ships as package data. |
-| SVG, PNG, PDF | v0.2 | `codepicture[render]` plus Node and mermaid-cli (headless Chromium), called as a subprocess. |
+| HTML | v0.1 | Zoomable (buttons, wheel, pinch, keys, fit, node search). Self-contained page with a **bundled, pinned mermaid.js** (MIT, a few MB) so it works offline and with no CDN. The Python code stays dependency-free; the JS ships as package data. |
+| SVG, PNG, PDF | v0.4 | `codepicture[render]` plus Node and mermaid-cli (headless Chromium), called as a subprocess. SVG zooms without blur in any viewer; PNG renders at 3x so viewer zoom stays readable. |
 
 | Style | Effect |
 |-------|--------|
@@ -141,16 +161,40 @@ always uses `clean`, so it looks the same everywhere GitHub renders Mermaid.
 ### CLI
 
 ```bash
-codepicture diff PATH --base main --head HEAD   # PR overlay (also supports --head WORKTREE)
+codepicture diff PATH --base main --head HEAD   # PR overlay between two refs
+codepicture diff PATH --head WORKTREE           # committed + uncommitted work vs default branch
+codepicture diff PATH --base HEAD --head WORKTREE   # only uncommitted changes
 codepicture map  PATH                           # repo map
+codepicture install-skill [--scope user|project]    # install the /code-picture Claude Code skill
 
-  --format mermaid|html|comment    # v0.2 adds svg|png|pdf; repeatable
+  --format mermaid|html|comment    # comment from v0.3; v0.4 adds svg|png|pdf; repeatable
   --style  clean|sketch
   --max-nodes 40
   --depth 1
   --out DIR                        # omit to write a single format to stdout
   --artifact-url URL               # optional workflow artifact link for --format comment
+  --open                           # open the HTML in the default browser
+  --no-untracked                   # WORKTREE: ignore new untracked .py files
 ```
+
+`--base` defaults to `base` from config, then the remote default branch
+(`origin/HEAD`), then `main`, then `master`. `--format comment` is rejected with
+`--head WORKTREE`, because PR comments describe committed SHAs only.
+
+### Claude Code command
+
+```text
+/code-picture                       # working tree vs default branch
+/code-picture --base HEAD           # only uncommitted changes
+/code-picture --style sketch --open # open the hand-drawn HTML in the browser
+/code-picture map                   # repo map
+```
+
+A Claude Code [skill](https://code.claude.com/docs/en/skills) installed with
+`codepicture install-skill`. It passes its arguments to `codepicture diff . --head WORKTREE`,
+writes output to a temp folder (never into the repo), then shows the Mermaid diagram, a short
+summary, and the HTML path. It only runs `codepicture`, and only when the user types the
+command. See [ADR 0003](docs/adr/0003-local-worktree-and-claude-code-command.md).
 
 ### Configuration
 
@@ -165,6 +209,8 @@ depth          = 1
 exclude        = ["tests/**", "vendor/**"]
 denylist_extra = []             # optional extra method names to never name-match as likely
 src_roots      = []             # optional override; auto-detects "src/" + repo root
+base           = ""             # optional default --base; empty = auto-detect default branch
+untracked      = true           # WORKTREE: include new untracked .py files
 ```
 
 ### GitHub Action
@@ -182,7 +228,7 @@ src_roots      = []             # optional override; auto-detects "src/" + repo 
 - **Comment:** one sticky comment, found by a hidden marker (`<!-- codepicture -->`) and updated
   on each push. It contains the inline Mermaid diagram, the unresolved-call and skipped-file
   footer, the feedback prompt, and a link to a **workflow artifact** with the configured
-  files (HTML now, SVG, PNG, PDF in v0.2).
+  files (HTML, plus SVG, PNG, PDF from v0.4).
 - **Artifact:** uploaded as a download. GitHub's browser preview for non-zipped artifacts
   (`actions/upload-artifact` v7, `archive: false`) only covers HTML without JS
   ([changelog](https://github.blog/changelog/2026-02-26-github-actions-now-supports-uploading-and-downloading-non-zipped-artifacts/)),
@@ -199,7 +245,7 @@ src_roots      = []             # optional override; auto-detects "src/" + repo 
 | Language | Python 3.11+ | `ast` is in the stdlib | Slower than compiled tools on huge repos |
 | Parser | stdlib `ast` | No dependencies, exact syntax | Can't infer receiver types; see dashed edges |
 | Core deps | None | Easy install in any CI | Rendering lives in an optional extra |
-| Rendering | mermaid-cli (v0.2, optional) | Same engine family as GitHub (output matches only if versions match) | Needs Node plus Chromium, installed outside pip; roughly +1 min per run |
+| Rendering | mermaid-cli (v0.4, optional) | Same engine family as GitHub (output matches only if versions match) | Needs Node plus Chromium, installed outside pip; roughly +1 min per run |
 | Packaging | `pyproject.toml`, CLI entry point | Standard, pip-installable | None notable |
 | Tests | pytest with fixture repos | Deterministic graph snapshots | Fixtures need upkeep |
 
@@ -212,15 +258,19 @@ src_roots      = []             # optional override; auto-detects "src/" + repo 
 - **False likely edges:** common method names would link unrelated code. Mitigation:
   builtin and stdlib name denylist.
 - **Renames and moves:** git rename detection may miss heavy edits; treated as delete plus add.
-- **Render dependency weight:** kept out of the core and v0.1 on purpose.
+- **Render dependency weight:** kept out of the core and out of v0.1 to v0.3 on purpose.
+- **Working tree changes during a run:** files are read one by one, so an agent editing at the
+  same moment can produce a mixed picture. Runs take seconds; re-run if in doubt.
 
 ## Roadmap
 
-1. **v0.1:** `diff` and `map` CLI, Mermaid and HTML, `clean` and `sketch`, sticky-comment
-   Action, pilot on Prompt-suite.
-2. **Pilot review:** after 10 to 20 PRs, decide based on feedback.
-3. **v0.2:** SVG, PNG, PDF through `codepicture[render]`.
-4. **Later:** type-aware resolution, more languages, per-commit views.
+1. **v0.1 (PR 1):** `diff` and `map` CLI, working-tree view, Mermaid and zoomable HTML,
+   `clean` and `sketch`.
+2. **v0.2 (PR 2):** `/code-picture` Claude Code command and `install-skill`.
+3. **v0.3 (PR 3):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
+4. **Pilot review:** after 10 to 20 PRs with the Action, decide based on feedback.
+5. **v0.4:** SVG, PNG, PDF through `codepicture[render]`.
+6. **Later:** type-aware resolution, more languages, per-commit views.
 
 ## License
 

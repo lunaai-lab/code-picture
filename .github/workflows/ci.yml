@@ -1,0 +1,154 @@
+name: CI
+
+# One pipeline for pull requests and main (modelled on Prompt-suite):
+#   test / lint / security / release-dry-run -> validate -> release
+# `validate` is the single required status check for main (see .github/rulesets/main.json).
+# On push to main every job must run and pass; only then does `release` run. It publishes
+# only when src/codepicture/__init__.py carries an X.Y.Z version that has no tag yet.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Pull requests: newest push wins. Main: runs queue one after another, so two merges
+# never race for the same tag.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.11", "3.14"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install hash-locked test tools
+        run: python -m pip install --require-hashes -r .github/security/requirements-test.txt
+      - name: Tests with line and branch coverage (threshold in pyproject.toml)
+        # pytest imports from src/ (pythonpath in pyproject.toml); the wheel install is
+        # checked in the release build.
+        run: python -m pytest --cov --cov-report=term-missing
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install hash-locked CI tools
+        # A new or altered release cannot enter CI unnoticed.
+        run: python -m pip install --require-hashes -r .github/security/requirements-ci.txt
+      - name: Ruff (lint)
+        run: ruff check .
+      - name: Ruff (format)
+        run: ruff format --check .
+      - name: Mypy (strict, src and tests)
+        run: mypy
+
+  security:
+    # Required: workflow guard, red-flag scan, guard tests. Advisory (continue-on-error): bandit,
+    # pip-audit, Semgrep. Policy: docs/ci.md and the header of each script in .github/scripts/.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Workflow guard (SHA pins, permissions, persist-credentials)
+        run: python3 -I .github/scripts/check_workflows.py .github/workflows
+      - name: Red-flag scan (eval/exec, pickle, os.system, shell=True, ctypes, blobs, hosts, credential paths)
+        run: python3 -I .github/scripts/redflag_scan.py .
+      - name: Guard unit tests
+        run: python3 -I -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Install hash-locked CI tools
+        run: python -m pip install --require-hashes -r .github/security/requirements-ci.txt
+      - name: bandit (advisory)
+        continue-on-error: true
+        run: bandit -r src scripts -ll -q
+      - name: pip-audit (advisory, CI tools only; runtime dependencies are none)
+        continue-on-error: true
+        run: pip-audit -r .github/security/requirements-ci.txt --no-deps --disable-pip
+      - name: Semgrep (advisory, local rules only, separate venv)
+        continue-on-error: true
+        env:
+          SEMGREP_SEND_METRICS: "off"
+        run: |
+          python -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/python" -m pip install --require-hashes -r .github/security/requirements-semgrep.txt
+          "$RUNNER_TEMP/semgrep/bin/semgrep" --config .github/semgrep/ --metrics=off --error src
+
+  release-dry-run:
+    if: github.event_name != 'push'
+    uses: ./.github/workflows/release.yml
+    with:
+      publish: false
+
+  # The gate. Fails if any validation job failed or was cancelled, and on main also if
+  # one was skipped, so `release` never runs on partly validated code.
+  validate:
+    needs: [test, lint, security, release-dry-run]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check validation results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          STRICT: ${{ github.event_name != 'pull_request' }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          # The dry run is skipped on main by design: release builds the same assets.
+          bad=$(echo "$RESULTS" | jq -r --argjson strict "$STRICT" '
+            to_entries[]
+            | select(.value.result != "success")
+            | select(.value.result != "skipped" or ($strict and .key != "release-dry-run"))
+            | .key')
+          if [ -n "$bad" ]; then
+            echo "::error::validation did not pass: $(echo $bad)"
+            exit 1
+          fi
+
+  release:
+    needs: validate
+    # !cancelled(): without a status function, GitHub would skip this job because the
+    # dry run upstream is skipped on main. validate's own result is the real gate.
+    if: >-
+      !cancelled()
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.validate.result == 'success'
+      && !contains(github.event.head_commit.message, '[skip release]')
+    permissions:
+      contents: write     # tag + GitHub Release
+      id-token: write     # build-provenance attestations
+      attestations: write
+    uses: ./.github/workflows/release.yml
+    with:
+      publish: true

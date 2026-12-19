@@ -1,0 +1,19 @@
+# Weekly update PRs for pinned GitHub Actions and CI tooling. Every update PR runs the full CI,
+# including the workflow guard (SHA pins) and the hashed-install check.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /.github/security
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci

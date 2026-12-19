@@ -1,0 +1,8 @@
+# CI lint/type/security tooling. Compile with:
+#   uv pip compile .github/security/requirements-ci.in --generate-hashes --python-version 3.13 -o .github/security/requirements-ci.txt
+# Install with: pip install --require-hashes -r .github/security/requirements-ci.txt
+ruff==0.17.7
+mypy==2.4.1
+pytest==9.2.0
+bandit==1.9.4
+pip-audit==2.10.1

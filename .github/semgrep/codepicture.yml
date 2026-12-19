@@ -1,0 +1,31 @@
+# Local Semgrep rules for shipped Python (src/, scripts/). Run with --config .github/semgrep/
+# and --metrics=off. Never use --config auto: it fetches rules from the registry at run time.
+rules:
+  - id: codepicture.shell-true
+    languages: [python]
+    severity: ERROR
+    message: "subprocess with shell=True: pass an argument list instead"
+    pattern: subprocess.$F(..., shell=True, ...)
+  - id: codepicture.dynamic-exec
+    languages: [python]
+    severity: ERROR
+    message: "eval/exec runs dynamic code"
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+  - id: codepicture.unsafe-deserialize
+    languages: [python]
+    severity: ERROR
+    message: "pickle/marshal can run code on load"
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+      - pattern: marshal.load(...)
+      - pattern: marshal.loads(...)
+  - id: codepicture.os-shell
+    languages: [python]
+    severity: ERROR
+    message: "os.system/os.popen start a shell"
+    pattern-either:
+      - pattern: os.system(...)
+      - pattern: os.popen(...)

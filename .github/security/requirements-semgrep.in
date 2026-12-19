@@ -1,0 +1,3 @@
+# Semgrep (advisory, local rules only: .github/semgrep/). Never use --config auto (it fetches rules from the registry).
+# Compile: uv pip compile .github/security/requirements-semgrep.in --generate-hashes --python-version 3.13 -o .github/security/requirements-semgrep.txt
+semgrep==1.190.0

@@ -1,0 +1,163 @@
+name: Release CodePicture
+
+# Reusable: called by ci.yml only after the `validate` job passed (or as a dry run on PRs).
+#   publish: true   push to main -> tag v<version> on that commit, GitHub Release, attestations
+#   publish: false  pull requests / manual CI runs -> dry run, assets uploaded as a workflow artifact
+# Version: `__version__` in src/codepicture/__init__.py is the single source.
+#   X.Y.Z with no v<X.Y.Z> tag yet  -> released (needs a `## X.Y.Z` section in CHANGELOG.md)
+#   X.Y.Z already tagged            -> nothing to release (no version bump in this merge)
+#   X.Y.Z.devN                      -> development version, never released
+# Release PRs bump the version on purpose (v0.1 CLI, v0.2 command, v0.3 Action, v0.4 formats).
+# Permissions come from the calling job (contents: write, id-token: write and
+# attestations: write when publishing; contents: read for a dry run).
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Create the tag, attestations and GitHub Release
+        type: boolean
+        default: false
+    outputs:
+      version:
+        description: Released (or dry-run) version, empty when skipped
+        value: ${{ jobs.plan.outputs.version }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.next.outputs.skip }}
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
+      previous: ${{ steps.next.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # full history and tags, to find the last release and the commits since
+      - name: Work out the version
+        id: next
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          out() { echo "$1=$2" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"; }
+          version=$(sed -nE 's/^__version__ = "([^"]+)"$/\1/p' src/codepicture/__init__.py)
+          [ -n "$version" ] || { echo "::error::no __version__ in src/codepicture/__init__.py"; exit 1; }
+          last=$(git tag --list 'v*' --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          out version "$version"; out tag "v$version"; out previous "$last"
+          if ! grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$version"; then
+            echo "::notice::$version is a development version: not released"
+            [ "$PUBLISH" = true ] && { out skip true; exit 0; }
+            out skip false; exit 0   # dry run still builds and checks the package
+          fi
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::notice::v$version is already tagged: nothing to release"
+            out skip true; exit 0
+          fi
+          if [ -n "$last" ] && [ "$(printf '%s\n' "${last#v}" "$version" | sort -V | tail -1)" != "$version" ]; then
+            echo "::error::version $version is lower than the last release $last"; exit 1
+          fi
+          if ! grep -qE "^## \[?${version//./\\.}\]?( |$)" CHANGELOG.md; then
+            echo "::error file=CHANGELOG.md::add a '## $version' section before releasing"; exit 1
+          fi
+          out skip false
+
+  release:
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      PREVIOUS: ${{ needs.plan.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Build wheel and sdist (hash-locked build tools, no build isolation)
+        run: |
+          python -m pip install --require-hashes -r .github/security/requirements-build.txt
+          python -m build --no-isolation --outdir dist
+
+      - name: Validate release asset set and generate SHA-256 checksums
+        run: |
+          assets=("codepicture-${VERSION}-py3-none-any.whl" "codepicture-${VERSION}.tar.gz")
+          for asset in "${assets[@]}"; do
+            [ -s "dist/$asset" ] || { echo "::error file=dist/$asset::missing or empty release asset"; exit 1; }
+          done
+          count=$(find dist -maxdepth 1 -type f | wc -l | tr -d ' ')
+          [ "$count" = "${#assets[@]}" ] || { echo "::error::expected ${#assets[@]} release assets, found $count"; ls -l dist; exit 1; }
+          python - "$VERSION" <<'PY'
+          import sys, zipfile
+          version = sys.argv[1]
+          with zipfile.ZipFile(f"dist/codepicture-{version}-py3-none-any.whl") as zf:
+              names = zf.namelist()
+              meta = zf.read(next(n for n in names if n.endswith(".dist-info/METADATA"))).decode()
+          assert "Requires-Python: >=3.11\n" in meta, "unexpected Requires-Python"
+          assert "\nRequires-Dist:" not in meta, "runtime dependencies must stay empty"
+          assert "codepicture/py.typed" in names, "py.typed missing from the wheel"
+          assert not any(n.startswith("tests/") for n in names), "tests shipped in the wheel"
+          PY
+          (cd dist && sha256sum "${assets[@]}" > SHA256SUMS)
+          (cd dist && sha256sum --strict --check SHA256SUMS)
+
+      - name: Smoke test the wheel in a clean venv
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          "$RUNNER_TEMP/smoke/bin/python" -m pip install --no-deps --no-index "dist/codepicture-${VERSION}-py3-none-any.whl"
+          got=$("$RUNNER_TEMP/smoke/bin/codepicture" --version)
+          [ "$got" = "codepicture $VERSION" ] || { echo "::error::console script printed '$got'"; exit 1; }
+          "$RUNNER_TEMP/smoke/bin/python" -I -m codepicture --version
+
+      - name: Write release notes
+        run: |
+          section() { awk -v v="$2" 'on && /^## / {exit} on {print} index($0, "## [" v "]") == 1 || $0 == "## " v || index($0, "## " v " ") == 1 {on=1}' "$1"; }
+          {
+            section CHANGELOG.md "$VERSION"
+            echo
+            echo "Install: download the wheel and run \`pip install codepicture-$VERSION-py3-none-any.whl\`."
+            echo "Check it first: \`sha256sum --check SHA256SUMS\`."
+            echo
+            echo "## Commits${PREVIOUS:+ since $PREVIOUS}"
+            echo
+            git log --no-merges --format='- %s (%h)' ${PREVIOUS:+"$PREVIOUS..HEAD"}
+          } > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          ls -l dist
+
+      - name: Attest release assets
+        if: inputs.publish
+        # GitHub stores attestations only for public repositories and organization-owned
+        # private ones; when it cannot, this step fails, so it must not block the release.
+        continue-on-error: true
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Keep the assets (dry run)
+        if: ${{ !inputs.publish }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
+        with:
+          name: codepicture-${{ env.VERSION }}-dry-run
+          path: |
+            dist/
+            notes.md
+
+      - name: Publish GitHub Release
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::release $TAG already exists"; exit 1
+          fi
+          # Creates the tag on the validated commit, then the release.
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "CodePicture $VERSION" --notes-file notes.md --latest

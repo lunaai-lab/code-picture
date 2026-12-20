@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from codepicture.external import JAVA, Rules, classify
 from codepicture.models import (
     CallSite,
     EdgeKind,
@@ -58,6 +59,8 @@ class TypedResolver:
 
     separator = "."  # between package, type and member in ids
     parent_packages = False  # C#: code in A.B also sees types declared in namespace A
+    external_rules: Rules = JAVA  # external-interaction table (ADR 0007)
+    implicit_packages: tuple[str, ...] = ("java.lang",)  # visible without an import
 
     def __init__(self, modules: dict[str, ModuleInfo], denylist: frozenset[str]) -> None:
         self.modules = modules
@@ -95,9 +98,77 @@ class TypedResolver:
                 return info.module
         return ""
 
+    # External interactions (ADR 0007) ------------------------------------------------------
+
     def external_use(self, info: ModuleInfo, call: CallSite) -> ExternalUse | None:
-        """External-interaction detection (ADR 0007) is Python-only for now."""
-        return None
+        found = classify(self.external_name(info, call), call, self.external_rules)
+        if found is None:
+            return None
+        category, detail = found
+        return ExternalUse(call.caller, category, detail, call.line, call.text)
+
+    def external_name(self, info: ModuleInfo, call: CallSite) -> str:
+        """Fully qualified library name of a call (`<Type>.new` for constructors), or "".
+
+        Only written types count: imports, wildcard imports, implicit packages and declared
+        types of locals, parameters and fields. Calls that resolve into the repo never do.
+        """
+        caller = info.symbols.get(call.caller)
+        context = ""
+        if caller is not None:
+            context = caller.class_id or (caller.id if caller.kind is SymbolKind.CLASS else "")
+        kind = call.receiver
+        if kind is ReceiverKind.CHAIN and call.text.startswith(
+            ("Runtime.getRuntime().exec", "java.lang.Runtime.getRuntime().exec")
+        ):
+            return "java.lang.Runtime.exec" if self.external_rules is JAVA else ""
+        if kind not in (ReceiverKind.NEW, ReceiverKind.DOTTED, ReceiverKind.BARE):
+            return ""
+        if self.resolve_call(info, call).kind == "edge":
+            return ""
+        if kind is ReceiverKind.NEW:
+            owner = self._external_type(call.receiver_type, info, context)
+            return f"{owner}.new" if owner else ""
+        if kind is ReceiverKind.BARE:  # static import / `using static`
+            binding = info.imports.get(call.method)
+            if binding is not None:
+                return binding.target
+            for owner in info.static_imports:
+                candidate = f"{self._external_type(owner, info, context)}.{call.method}"
+                if self.external_rules.lookup(candidate):
+                    return candidate
+            return ""
+        if call.receiver_type:
+            owner = self._external_type(call.receiver_type, info, context)
+            return f"{owner}.{call.method}" if owner else ""
+        receiver = call.parts[:-1]
+        if receiver and receiver[0] == "this":
+            receiver = receiver[1:]
+        if len(receiver) == 1 and context:
+            field = self.field_type(context, receiver[0])
+            if field is not None:
+                written, owner_info, owner_context = field
+                owner = self._external_type(written, owner_info, owner_context)
+                return f"{owner}.{call.method}" if owner else ""
+        owner = self._external_type(".".join(receiver), info, context)
+        return f"{owner}.{call.method}" if owner else ""
+
+    def _external_type(self, written: str, info: ModuleInfo, context: str) -> str:
+        """Qualified name of a type (or static member path) outside the repo, or ""."""
+        name = clean_type(written).removeprefix("global::")
+        if not name or self.resolve_type(name, info, context):
+            return ""
+        first, _, rest = name.partition(".")
+        binding = info.imports.get(first)
+        if binding is not None:
+            return f"{binding.target}.{rest}" if rest else binding.target
+        rules = self.external_rules
+        if not rules.knows(first):
+            for package in [*info.star_imports, *self.implicit_packages]:
+                candidate = f"{package}.{first}"
+                if rules.knows(candidate):
+                    return f"{candidate}.{rest}" if rest else candidate
+        return name
 
     def _enclosing(self, type_id: str) -> list[str]:
         chain: list[str] = []

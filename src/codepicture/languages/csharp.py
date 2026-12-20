@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from codepicture.external import CSHARP, first_string
 from codepicture.languages.treesitter import (
     TreeSitterLanguage,
     mark_overloads,
@@ -150,6 +151,8 @@ class _Extractor:
             self.info.imports[local] = ImportBinding(local, target, line)
         else:
             self.info.star_imports.append(target)  # namespace, or a type for `using static`
+            if any(c.type == "static" for c in node.children):
+                self.info.static_imports.append(target)
         self.info.imported_modules.add(target)
 
     def _type(self, node: Any, outer: str, namespace: str) -> None:
@@ -350,8 +353,12 @@ class _Extractor:
         if args is None:
             args = next((c for c in node.named_children if c.type == "argument_list"), None)
         arg_text = short(text(args)[1:-1]) if args is not None else ""
+        # `new ProcessStartInfo { FileName = "git" }`: the program may be in the initializer
+        literal_source = text(node) if receiver is ReceiverKind.NEW else ""
         if receiver is ReceiverKind.NEW:
             receiver_type, parts = parts[0], (parts[0].split("<")[0].rsplit(".", 1)[-1],)
+        if args is not None and not literal_source:
+            literal_source = text(args)
         self.info.calls.append(
             CallSite(
                 caller,
@@ -361,6 +368,7 @@ class _Extractor:
                 short(text(node)),
                 arg_text,
                 receiver_type,
+                first_string(literal_source),
             )
         )
 
@@ -411,6 +419,9 @@ def _is_dotted(node: Any) -> bool:
 
 class CSharpResolver(TypedResolver):
     parent_packages = True
+    external_rules = CSHARP
+    # SDK projects' implicit global usings (ImplicitUsings) that hold I/O types
+    implicit_packages = ("System", "System.IO", "System.Net.Http")
 
 
 class CSharpLanguage(TreeSitterLanguage):

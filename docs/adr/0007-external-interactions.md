@@ -63,13 +63,36 @@ function itself.
   them per category.
 - On by default; `--no-external` and `external = false` turn it off.
 
-## Decision 3: Python first
+## Decision 3: Python, Java, C# and Rust
 
-Detection is part of the language interface (`CallResolver.external_use`). Python
-implements it; Java, C# and Rust (ADR 0005, shipped meanwhile) return nothing until they
-add their own tables (for example `java.net.http`, `ProcessBuilder`,
-`System.Diagnostics.Process`, `std::process::Command`) through the same categories, icons
-and colours.
+Detection is part of the language interface (`CallResolver.external_use`). Python shipped
+first; Java, C# and Rust followed (amended 2026-12-20) with their own prefix tables in
+`external.py` (`JAVA`, `CSHARP`, `RUST`) and the same categories, icons and colours.
+
+- A table maps qualified-name prefixes to a category; the longest match wins, and an entry
+  with no category marks a name as explicitly not external (builder methods, `Path`,
+  `HttpRequest`), so includes and exclusions live in one table.
+- Constructors are named `<Type>.new` (Rust: `Type::new`, its usual spelling), so a table
+  can say "constructing `ProcessBuilder` runs a program" while its other methods do not.
+  The detail shown is `new java.io.FileWriter`.
+- Names come from what is written: imports, wildcard imports, static imports
+  (`import static`, `using static`), Java's implicit `java.lang`, C#'s SDK implicit usings
+  that hold I/O types (`System`, `System.IO`, `System.Net.Http`), Rust `use` trees, and the
+  declared types of fields, parameters and locals (plus `var x = new T()` /
+  `let x = T::new()`). No other inference. A call that resolves into the repo, or a repo
+  type or module with a library's name, never counts.
+- The program for `process`/`shell` and the variable for `env` come from the first string
+  literal in the arguments (C#: in the whole `new` expression, so
+  `new ProcessStartInfo { FileName = "git" }` shows `git`).
+- `Runtime.getRuntime().exec(..)` is the one chained call recognised.
+
+| Category | Java | C# | Rust |
+|----------|------|----|------|
+| `network` | `java.net.http.HttpClient`, `Socket.new`, OkHttp, Apache HttpClient, Spring `RestTemplate`/`WebClient`, `io.grpc`, AWS SDK | `HttpClient`, `WebClient`, `WebRequest`, `System.Net.Sockets`, `Grpc`, `Amazon` | `reqwest`, `hyper`, `ureq`, `surf`, `tonic`, `std::net`, `tokio::net`, `aws_sdk_*` |
+| `process` / `shell` | `ProcessBuilder.new`, `Runtime.exec` | `Process.Start`, `ProcessStartInfo.new` | `std::process::Command::new`, `tokio::process::Command::new` |
+| `file` | `java.nio.file.Files`, `File*Stream.new`, `FileReader`/`FileWriter.new`, `File.delete`/`mkdirs`/... | `System.IO.File`, `Directory`, `FileStream`/`StreamReader`/`StreamWriter.new`, `FileInfo.Delete`/... | `std::fs`, `tokio::fs`, `tempfile` |
+| `database` | `java.sql` (`DriverManager`, `Connection`, `Statement`), Spring JDBC, Jedis, `com.mongodb` | SqlClient, Sqlite, `DbConnection`, Npgsql, MySQL, Dapper, StackExchange.Redis, MongoDB | `sqlx`, `diesel`, `rusqlite`, `postgres`, `mysql`, `redis`, `mongodb`, `sea_orm` |
+| `env` | `System.getenv` | `Environment.Get/SetEnvironmentVariable(s)` | `std::env::var`/`var_os`/`vars`/`set_var`/`remove_var`, `dotenv(y)` |
 
 ## Consequences
 

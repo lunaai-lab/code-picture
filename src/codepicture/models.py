@@ -115,6 +115,7 @@ class ModuleInfo:
     symbols: dict[str, Symbol] = field(default_factory=dict)
     imports: dict[str, ImportBinding] = field(default_factory=dict)
     star_imports: list[str] = field(default_factory=list)
+    static_imports: list[str] = field(default_factory=list)  # types of `import static T.*`
     imported_modules: set[str] = field(default_factory=set)
     class_bases: dict[str, list[str]] = field(default_factory=dict)
     top_level: dict[str, str] = field(default_factory=dict)

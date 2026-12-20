@@ -138,24 +138,11 @@ jobs:
       - name: Build wheel and sdist (hash-locked build tools, no build isolation)
         run: |
           python -m pip install --require-hashes -r .github/security/requirements-build.txt
-          python -m build --no-isolation --outdir dist
-
-      - name: Add the installer scripts
-        run: cp scripts/install.py scripts/install.sh scripts/install.ps1 dist/
-
-      - name: Validate release asset set and generate SHA-256 checksums
-        run: |
-          assets=("codepicture-${VERSION}-py3-none-any.whl" "codepicture-${VERSION}.tar.gz"
-                  "install.py" "install.sh" "install.ps1")
-          for asset in "${assets[@]}"; do
-            [ -s "dist/$asset" ] || { echo "::error file=dist/$asset::missing or empty release asset"; exit 1; }
-          done
-          count=$(find dist -maxdepth 1 -type f | wc -l | tr -d ' ')
-          [ "$count" = "${#assets[@]}" ] || { echo "::error::expected ${#assets[@]} release assets, found $count"; ls -l dist; exit 1; }
-          python - "$VERSION" <<'PY'
+          python -m build --no-isolation --outdir "$RUNNER_TEMP/pkg"
+          python - "$VERSION" "$RUNNER_TEMP/pkg" <<'PY'
           import sys, zipfile
-          version = sys.argv[1]
-          with zipfile.ZipFile(f"dist/codepicture-{version}-py3-none-any.whl") as zf:
+          version, pkg = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(f"{pkg}/codepicture-{version}-py3-none-any.whl") as zf:
               names = zf.namelist()
               meta = zf.read(next(n for n in names if n.endswith(".dist-info/METADATA"))).decode()
           assert "Requires-Python: >=3.11\n" in meta, "unexpected Requires-Python"
@@ -163,25 +150,51 @@ jobs:
           assert "codepicture/py.typed" in names, "py.typed missing from the wheel"
           assert not any(n.startswith("tests/") for n in names), "tests shipped in the wheel"
           PY
+
+      - name: Build the release archives (.zip and .tar.gz)
+        # Each holds codepicture-<version>/ with the wheel, sdist, install scripts, a README
+        # (install, use, upgrade, uninstall, known issues) and an inner SHA256SUMS.
+        run: python3 -I .github/scripts/make_bundle.py "$VERSION" "$RUNNER_TEMP/pkg" dist
+
+      - name: Validate release asset set and generate SHA-256 checksums
+        run: |
+          assets=("codepicture-${VERSION}.zip" "codepicture-${VERSION}.tar.gz")
+          for asset in "${assets[@]}"; do
+            [ -s "dist/$asset" ] || { echo "::error file=dist/$asset::missing or empty release asset"; exit 1; }
+          done
+          count=$(find dist -maxdepth 1 -type f | wc -l | tr -d ' ')
+          [ "$count" = "${#assets[@]}" ] || { echo "::error::expected ${#assets[@]} release assets, found $count"; ls -l dist; exit 1; }
           (cd dist && sha256sum "${assets[@]}" > SHA256SUMS)
           (cd dist && sha256sum --strict --check SHA256SUMS)
 
       - name: Smoke test the wheel in a clean venv
         run: |
           python -m venv "$RUNNER_TEMP/smoke"
-          "$RUNNER_TEMP/smoke/bin/python" -m pip install --no-deps --no-index "dist/codepicture-${VERSION}-py3-none-any.whl"
+          "$RUNNER_TEMP/smoke/bin/python" -m pip install --no-deps --no-index "$RUNNER_TEMP/pkg/codepicture-${VERSION}-py3-none-any.whl"
           got=$("$RUNNER_TEMP/smoke/bin/codepicture" --version)
           [ "$got" = "codepicture $VERSION" ] || { echo "::error::console script printed '$got'"; exit 1; }
           "$RUNNER_TEMP/smoke/bin/python" -I -m codepicture --version
 
-      - name: Smoke test the installer with the release assets
+      - name: Smoke test the installer from each unpacked archive (no network)
         run: |
-          where=(--home "$RUNNER_TEMP/cp-home" --bin-dir "$RUNNER_TEMP/cp-bin")
-          sh dist/install.sh --wheel "dist/codepicture-${VERSION}-py3-none-any.whl" "${where[@]}"
-          got=$("$RUNNER_TEMP/cp-bin/codepicture" --version)
-          [ "$got" = "codepicture $VERSION" ] || { echo "::error::launcher printed '$got'"; exit 1; }
-          sh dist/install.sh --uninstall "${where[@]}"
-          [ ! -e "$RUNNER_TEMP/cp-home" ] || { echo "::error::uninstall left files"; exit 1; }
+          for kind in tar.gz zip; do
+            work="$RUNNER_TEMP/unpack-$kind"; mkdir -p "$work"
+            case $kind in
+              tar.gz) tar -xzf "dist/codepicture-${VERSION}.tar.gz" -C "$work" ;;
+              zip) python3 -I -m zipfile -e "dist/codepicture-${VERSION}.zip" "$work" ;;
+            esac
+            bundle="$work/codepicture-${VERSION}"
+            (cd "$bundle" && sha256sum --strict --check SHA256SUMS)
+            grep -q '^## Known issues and limitations' "$bundle/README.md"
+            where=(--home "$RUNNER_TEMP/cp-home" --bin-dir "$RUNNER_TEMP/cp-bin")
+            out=$(sh "$bundle/install.sh" "${where[@]}")
+            echo "$out"
+            ! grep -q 'checksum not verified' <<<"$out" || { echo "::error::bundled wheel not verified"; exit 1; }
+            got=$("$RUNNER_TEMP/cp-bin/codepicture" --version)
+            [ "$got" = "codepicture $VERSION" ] || { echo "::error::launcher printed '$got'"; exit 1; }
+            sh "$bundle/install.sh" --uninstall "${where[@]}"
+            [ ! -e "$RUNNER_TEMP/cp-home" ] || { echo "::error::uninstall left files"; exit 1; }
+          done
 
       - name: Write release notes
         run: |
@@ -189,11 +202,10 @@ jobs:
           {
             section CHANGELOG.md "$VERSION"
             echo
-            echo "Install for your user (macOS, Linux, Windows; Python 3.11+): download \`install.py\` and run"
-            echo "\`python3 -I install.py --version $VERSION\` (\`py -3 -I install.py ...\` on Windows). It fetches"
-            echo "the wheel, checks it against \`SHA256SUMS\` and adds a \`codepicture\` launcher. Without"
-            echo "\`--version\` it installs the latest release; \`--upgrade\` and \`--uninstall\` do what they say."
-            echo "Or into an environment of your own: \`pip install codepicture-$VERSION-py3-none-any.whl\`."
+            echo "Download \`codepicture-$VERSION.zip\` or \`codepicture-$VERSION.tar.gz\` and check it against"
+            echo "\`SHA256SUMS\`. Unpack it and, in the \`codepicture-$VERSION/\` folder, run \`python3 -I install.py\`"
+            echo "(\`py -3 -I install.py\` on Windows). The folder's \`README.md\` covers install, use, upgrade,"
+            echo "uninstall and known issues; it also holds the wheel and the sdist."
             echo
             echo "## Commits${PREVIOUS:+ since $PREVIOUS}"
             echo

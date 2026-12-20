@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Install, upgrade or uninstall the codepicture CLI for the current user.
 
-    python3 install.py                         install the latest GitHub Release
-    python3 install.py --version 0.1.0         install that release
+    python3 install.py                         install the wheel in this release folder, or the
+                                               latest GitHub Release when run on its own
+    python3 install.py --version 0.1.0         install that release (downloaded)
     python3 install.py --wheel FILE            install a downloaded wheel (offline; checked
                                                against SHA256SUMS next to it when present)
     python3 install.py --upgrade               move to the latest release (no-op when current)
@@ -20,9 +21,17 @@ Layout (see docs/install.md):
             `<venv python> -I -m codepicture`, so files in the analysed repo can never
             shadow the package or the standard library.
 
+Release layout: each GitHub Release has codepicture-X.Y.Z.zip, codepicture-X.Y.Z.tar.gz and
+SHA256SUMS. Both archives hold a codepicture-X.Y.Z/ folder with the wheel, the sdist, these
+install scripts, a README and an inner SHA256SUMS. Run from that folder, this script installs
+the wheel next to it (checked against the inner SHA256SUMS). Otherwise, and for --version and
+--upgrade, it downloads the release's SHA256SUMS and .zip, checks the zip and takes the wheel
+out of it. Releases before the archives (v0.2.1 and older) are read the old way: the wheel as
+its own asset.
+
 Stdlib only, Python 3.11+. The wheel has no dependencies, so pip installs it with
---no-index: nothing is fetched from PyPI. The only downloads are the release wheel and its
-SHA256SUMS from github.com, and only when no --wheel is given.
+--no-index: nothing is fetched from PyPI. The only downloads are a release's SHA256SUMS and
+archive (or wheel) from github.com, and only when there is no local wheel to install.
 """
 
 from __future__ import annotations
@@ -30,6 +39,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -40,6 +50,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+import zipfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -55,8 +66,11 @@ MANIFEST_SCHEMA = 1
 MARKER = "codepicture launcher, managed by install.py"
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 WHEEL_RE = re.compile(r"^codepicture-(\d+\.\d+\.\d+)-py3-none-any\.whl$")
+ZIP_RE = re.compile(r"^codepicture-(\d+\.\d+\.\d+)\.zip$")
+# A wheel is far smaller; this only stops a broken archive from filling memory.
+MAX_WHEEL_BYTES = 64 * 1024 * 1024
 USER_AGENT = "codepicture-installer"
-# Components this script manages. v0.2 adds the /code-picture command ("skill").
+# Components this script manages. Milestone 2 adds the /code-picture command ("skill").
 COMPONENTS = ("cli",)
 
 Fetch = Callable[[str], bytes]
@@ -264,6 +278,29 @@ def wheel_in(checksums: Mapping[str, str]) -> tuple[str, str]:
     return found[0]
 
 
+def archive_in(checksums: Mapping[str, str]) -> tuple[str, str] | None:
+    """The codepicture-X.Y.Z.zip listed in a release's SHA256SUMS, or None (older release)."""
+    found = sorted((name, m.group(1)) for name in checksums if (m := ZIP_RE.match(name)))
+    if len(found) > 1:
+        raise InstallError(f"expected one codepicture archive in SHA256SUMS, found {len(found)}")
+    return found[0] if found else None
+
+
+def wheel_from_zip(data: bytes, version: str) -> bytes:
+    """Read codepicture-X.Y.Z/<wheel> out of a release zip (one named member, no extraction)."""
+    member = f"{PACKAGE}-{version}/{wheel_name(version)}"
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            info = zf.getinfo(member)
+            if info.file_size > MAX_WHEEL_BYTES:
+                raise InstallError(f"{member} in the release archive is too large")
+            return zf.read(info)
+    except KeyError:
+        raise InstallError(f"the release archive has no {member}") from None
+    except zipfile.BadZipFile as exc:
+        raise InstallError(f"the release archive is not a valid zip: {exc}") from None
+
+
 @dataclass
 class Package:
     """A verified wheel on disk, ready to install."""
@@ -281,16 +318,29 @@ def fetch_release(version: str | None, dest: Path, fetch: Fetch) -> Package:
     else:
         sums_url = f"{RELEASES}/download/v{version}/SHA256SUMS"
     sums = parse_checksums(fetch(sums_url).decode("utf-8", errors="replace"))
-    name, found = wheel_in(sums)
+    archive = archive_in(sums)
+    name, found = archive if archive else wheel_in(sums)  # wheel asset: releases <= v0.2.1
     if version is not None and found != version:
         raise InstallError(f"release v{version} lists {name}, not version {version}")
     url = f"{RELEASES}/download/v{found}/{name}"
     data = fetch(url)
     if sha256_bytes(data) != sums[name]:
         raise InstallError(f"checksum mismatch for {name}; the download is not the release asset")
-    path = dest / name
+    if archive:
+        data = wheel_from_zip(data, found)
+    path = dest / wheel_name(found)
     path.write_bytes(data)
     return Package(path=path, version=found, source=url, verified=True)
+
+
+def bundled_wheel(folder: Path) -> Path | None:
+    """The single codepicture wheel next to this script (an unpacked release), if any."""
+    wheels = sorted(
+        p for p in folder.glob(f"{PACKAGE}-*-py3-none-any.whl") if WHEEL_RE.match(p.name)
+    )
+    if len(wheels) > 1:
+        raise UsageError(f"more than one codepicture wheel in {folder}; pass --wheel FILE")
+    return wheels[0] if wheels else None
 
 
 def local_wheel(wheel: Path, checksums: Path | None) -> Package:
@@ -433,11 +483,16 @@ class Context:
     user_path: UserPath | None
     out: Callable[[str], None]
     environ: Mapping[str, str]
+    script_dir: Path
 
 
 def resolve_package(args: argparse.Namespace, ctx: Context, scratch: Path) -> Package:
     if args.wheel:
         return local_wheel(Path(args.wheel), Path(args.checksums) if args.checksums else None)
+    if not args.upgrade and args.version is None:
+        bundled = bundled_wheel(ctx.script_dir)
+        if bundled is not None:
+            return local_wheel(bundled, None)
     return fetch_release(args.version, scratch, ctx.fetch)
 
 
@@ -541,7 +596,11 @@ def build_parser() -> argparse.ArgumentParser:
     mode.add_argument("--upgrade", action="store_true", help="move to the latest release")
     mode.add_argument("--uninstall", action="store_true", help="remove codepicture")
     src = parser.add_mutually_exclusive_group()
-    src.add_argument("--version", metavar="X.Y.Z", help="release to install (default: latest)")
+    src.add_argument(
+        "--version",
+        metavar="X.Y.Z",
+        help="release to download (default: the wheel next to this script, else the latest)",
+    )
     src.add_argument("--wheel", metavar="FILE", help="install this wheel instead of downloading")
     parser.add_argument("--checksums", metavar="FILE", help="SHA256SUMS for --wheel")
     parser.add_argument("--home", metavar="DIR", help="install folder (env CODEPICTURE_HOME)")
@@ -566,6 +625,7 @@ def main(
     runner: Runner = run,
     user_path: UserPath | None = None,
     windows: bool | None = None,
+    script_dir: Path | None = None,
 ) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -596,6 +656,7 @@ def main(
             user_path=user_path if user_path is not None else system_user_path(),
             out=(lambda _msg: None) if args.quiet else print,
             environ=env,
+            script_dir=script_dir if script_dir is not None else Path(__file__).resolve().parent,
         )
         if args.uninstall:
             return do_uninstall(ctx)

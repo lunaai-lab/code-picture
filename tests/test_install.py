@@ -110,6 +110,7 @@ def fake_main(
     user_path: install.UserPath | None = None,
     fetch: install.Fetch | None = None,
     path_env: str = "",
+    script_dir: Path | None = None,
 ) -> int:
     def no_fetch(url: str) -> bytes:
         raise AssertionError(f"unexpected download {url}")
@@ -121,6 +122,7 @@ def fake_main(
         runner=runner or FakeRunner(windows),
         user_path=user_path or FakeUserPath(),
         windows=windows,
+        script_dir=script_dir or tmp_path / "no-bundle",
     )
 
 
@@ -230,6 +232,108 @@ def test_fetch_release_latest_and_pinned(tmp_path: Path) -> None:
     assert seen[0] == f"{install.RELEASES}/download/v1.2.3/SHA256SUMS"
     with pytest.raises(install.InstallError, match="not version 9.9.9"):
         install.fetch_release("9.9.9", dest, fetch)
+
+
+def make_release_zip(dest: Path, version: str, *, wheel: bool = True) -> Path:
+    """codepicture-X.Y.Z.zip as the release job builds it (only the parts install.py reads)."""
+    folder = f"codepicture-{version}"
+    path = dest / f"{folder}.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        if wheel:
+            built = make_wheel(dest, version)
+            zf.write(built, f"{folder}/{built.name}")
+        zf.writestr(f"{folder}/README.md", "readme\n")
+    return path
+
+
+def archive_fetch(
+    tmp_path: Path, version: str, *, tamper: bool = False, wheel: bool = True
+) -> tuple[list[str], install.Fetch]:
+    src = tmp_path / "release"
+    src.mkdir(exist_ok=True)
+    archive = make_release_zip(src, version, wheel=wheel)
+    tar = src / f"codepicture-{version}.tar.gz"
+    tar.write_bytes(b"tar")
+    sums = sums_for(archive, tar).encode()
+    seen: list[str] = []
+
+    def fetch(url: str) -> bytes:
+        seen.append(url)
+        if url.endswith("/SHA256SUMS"):
+            return sums
+        assert url == f"{install.RELEASES}/download/v{version}/{archive.name}"
+        return archive.read_bytes() + (b"x" if tamper else b"")
+
+    return seen, fetch
+
+
+def test_archive_in() -> None:
+    assert install.archive_in({"codepicture-1.2.3.zip": HEX, "SHA256SUMS": HEX}) == (
+        "codepicture-1.2.3.zip",
+        "1.2.3",
+    )
+    assert install.archive_in({install.wheel_name("1.2.3"): HEX}) is None
+    two = {"codepicture-1.0.0.zip": HEX, "codepicture-2.0.0.zip": HEX}
+    with pytest.raises(install.InstallError, match="found 2"):
+        install.archive_in(two)
+
+
+def test_fetch_release_takes_the_wheel_out_of_the_zip(tmp_path: Path) -> None:
+    seen, fetch = archive_fetch(tmp_path, "1.3.0")
+    dest = tmp_path / "dl"
+    dest.mkdir()
+    pkg = install.fetch_release(None, dest, fetch)
+    assert (pkg.version, pkg.verified, pkg.path.name) == (
+        "1.3.0",
+        True,
+        install.wheel_name("1.3.0"),
+    )
+    assert seen == [
+        f"{install.RELEASES}/latest/download/SHA256SUMS",
+        f"{install.RELEASES}/download/v1.3.0/codepicture-1.3.0.zip",
+    ]
+    want = (tmp_path / "release" / install.wheel_name("1.3.0")).read_bytes()
+    assert pkg.path.read_bytes() == want
+
+
+def test_fetch_release_zip_errors(tmp_path: Path) -> None:
+    (tmp_path / "a").mkdir()
+    _, fetch = archive_fetch(tmp_path / "a", "1.3.0", tamper=True)
+    with pytest.raises(install.InstallError, match="checksum mismatch"):
+        install.fetch_release(None, tmp_path, fetch)
+    (tmp_path / "b").mkdir()
+    _, fetch = archive_fetch(tmp_path / "b", "1.3.0", wheel=False)
+    with pytest.raises(install.InstallError, match="has no codepicture-1.3.0/"):
+        install.fetch_release(None, tmp_path, fetch)
+    with pytest.raises(install.InstallError, match="not a valid zip"):
+        install.wheel_from_zip(b"not a zip", "1.3.0")
+
+
+def test_wheel_from_zip_refuses_huge_member(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = make_release_zip(tmp_path, "1.3.0").read_bytes()
+    monkeypatch.setattr(install, "MAX_WHEEL_BYTES", 10)
+    with pytest.raises(install.InstallError, match="too large"):
+        install.wheel_from_zip(data, "1.3.0")
+
+
+def test_install_from_an_unpacked_release_uses_the_bundled_wheel(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bundle = tmp_path / "codepicture-1.4.0"
+    bundle.mkdir()
+    wheel = make_wheel(bundle, "1.4.0")
+    (bundle / "SHA256SUMS").write_text(sums_for(wheel))
+    assert fake_main(tmp_path, [], script_dir=bundle) == 0  # no download
+    out = capsys.readouterr().out
+    assert "Installed codepicture 1.4.0" in out and "checksum not verified" not in out
+    # --upgrade and --version always go to GitHub, even from a bundle.
+    seen, fetch = archive_fetch(tmp_path, "1.5.0")
+    assert fake_main(tmp_path, ["--upgrade"], script_dir=bundle, fetch=fetch) == 0
+    assert seen[0].endswith("/latest/download/SHA256SUMS")
+    make_wheel(bundle, "1.4.1")
+    assert fake_main(tmp_path, ["--force"], script_dir=bundle) == 2  # two wheels: ambiguous
 
 
 def test_fetch_release_rejects_tampered_wheel(tmp_path: Path) -> None:

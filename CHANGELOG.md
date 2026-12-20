@@ -14,6 +14,14 @@ when one exists for that version.
   coloured arrows labelled by what is called (`git`, `requests.get`, `$HOME`). The HTML
   adds a legend entry per category and an External interactions table with `file:line`.
   On by default; `--no-external` or `external = false` turns it off. See ADR 0007.
+- Release assets are now only `codepicture-X.Y.Z.zip`, `codepicture-X.Y.Z.tar.gz` and
+  `SHA256SUMS`. Each archive holds the wheel, the sdist, `install.py`/`install.sh`/
+  `install.ps1`, `LICENSE`, an inner `SHA256SUMS` and a `README.md` on install, use,
+  upgrade, uninstall and known issues. `install.py` run from the unpacked folder installs
+  the bundled wheel with no download; `--upgrade` and `--version` download the release zip
+  and take the wheel out of it (older releases with a wheel asset still work).
+- Known issues and limitations: a new README section, copied into every release archive and
+  shown on the project site as a collapsed subchapter for the latest release.
 - Project site and README stay current after each release without commits: the Pages job
   fills in the latest version, release date, download links and a What's new chapter
   (curated in `docs/whats-new.md`, else written from the release's commit titles), and the

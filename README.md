@@ -30,10 +30,10 @@ CodePicture turns a pull request into a diagram that shows which functions it ad
 changes, or deletes, who calls them, and what they call. The goal is to answer
 "what does this change touch?" in seconds instead of minutes of scrolling.
 
-> **Status:** milestones 1 and 2 have shipped: the `codepicture` CLI (`diff`, `map`,
+> **Status:** milestones 1 to 3 have shipped: the `codepicture` CLI (`diff`, `map`,
 > working-tree view, Mermaid and zoomable HTML, edge labels, `help`), the installer for macOS,
-> Linux and Windows, automatic releases, and the `/code-picture` command for Claude Code and
-> GitHub Copilot. Milestones 3 to 7 are planned.
+> Linux and Windows, automatic releases, the `/code-picture` command for Claude Code and
+> GitHub Copilot, and the GitHub Action. Milestones 4 to 7 are planned.
 > Every validated merge to `main` ships a release; milestones below are named by feature,
 > not by version number. Key decisions are recorded in
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
@@ -80,8 +80,8 @@ Copied into every release archive's `README.md` and shown on the
 release. Report bugs in [GitHub issues](https://github.com/lunaai-lab/code-picture/issues).
 
 <!-- known-issues:start -->
-- **Python only.** Java, C# and Rust are planned. The GitHub Action and SVG, PNG and PDF
-  output are not released yet.
+- **Python only.** Java, C# and Rust are planned. SVG, PNG and PDF output are not released
+  yet.
 - **Static analysis, so some calls are missing.** Calls through `getattr`, decorators that
   replace functions, monkey-patching and other dynamic dispatch are not drawn. They are
   counted in the "unresolved" footer, so a short caller list is not proof that nothing else
@@ -171,11 +171,11 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
   ([ADR 0006](docs/adr/0006-code-picture-for-claude-and-copilot.md)).
 - `codepicture install-skill` installs it for one or both.
 
-### Milestone 3: GitHub Action (planned)
+### Milestone 3: GitHub Action (shipped)
 
 - `--format comment` (sticky PR comment Markdown, always `clean`) plus `--artifact-url`.
 - Example workflow that posts one sticky comment per PR and uploads the HTML artifact.
-- Starts the pilot on Prompt-suite.
+- Starts the pilot on Prompt-suite (copy the example workflow there once released).
 - Also in this timeframe: a refactor PR that puts Python behind a language-neutral
   `LanguageParser` interface, with no output change.
 
@@ -315,7 +315,7 @@ codepicture install-skill [--agent claude|copilot|all] [--scope user|project]  #
 codepicture help [COMMAND]                      # version, commands, usage; or one command's options
 codepicture --version
 
-  --format mermaid|html|comment    # comment from milestone 3; milestone 7 adds svg|png|pdf; repeatable
+  --format mermaid|html|comment    # repeatable; milestone 7 adds svg|png|pdf
   --style  clean|sketch
   --max-nodes 40
   --depth 1
@@ -391,10 +391,20 @@ exclude_defaults = true         # from milestone 4; built-in excludes such as ta
 
 ### GitHub Action
 
+Copy [examples/workflows/codepicture.yml](examples/workflows/codepicture.yml) to
+`.github/workflows/codepicture.yml` in your repo and set `CODEPICTURE_REF` to a release tag
+(or its commit SHA). This repo runs the same workflow on its own PRs
+([.github/workflows/codepicture.yml](.github/workflows/codepicture.yml)), installed from the PR.
+
+- **Two jobs:** `picture` checks out the PR with a read-only token, runs
+  `codepicture diff --format html` and `--format comment --artifact-url ...`, and uploads both.
+  `comment` has `pull-requests: write`, runs no PR code, and only upserts `comment.md` with
+  `actions/github-script`. Fork PRs get no comment (their token is read-only).
 - **Trigger:** `pull_request` on every PR that touches Python files, with `paths: ['**.py']`.
   The Java, C# and Rust releases add `**.java`, `**.cs` and `**.rs`.
   (`*.py` would only match files at the repo root, because `*` does not match `/`.)
-- **Permissions:** `contents: read`, `pull-requests: write`. Never `pull_request_target`
+- **Permissions:** `permissions: {}` at the top; `contents: read` for `picture` and
+  `pull-requests: write` for `comment` only. Never `pull_request_target`
   ([why](https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/)).
 - **Checkout:** `actions/checkout` with `fetch-depth: 0`, because the default fetches one
   commit and both `git diff base...head` and parsing base need history. Use
@@ -450,7 +460,7 @@ flow gives its merge.
 1. **CLI (shipped, v0.1.0 to v0.2.1):** `diff` and `map` CLI, working-tree view, Mermaid and
    zoomable HTML, `clean` and `sketch`, edge labels, `help`, installer, automatic releases.
 2. **`/code-picture` command (shipped):** for Claude Code and GitHub Copilot, and `install-skill`.
-3. **GitHub Action (planned):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
+3. **GitHub Action (shipped):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
 4. **Pilot review (planned):** after 10 to 20 PRs with the Action, decide based on feedback.
 5. **Java (planned)** through `codepicture[java]`.
 6. **C# (planned)** through `codepicture[csharp]`.

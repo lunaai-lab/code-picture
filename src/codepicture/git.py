@@ -11,6 +11,8 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from codepicture.languages import EXTENSIONS
+
 WORKTREE = "WORKTREE"
 _HUNK_RE = re.compile(rb"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 _ESCAPES = {
@@ -44,8 +46,9 @@ class Repo:
         return self.prefix + project_path
 
     @property
-    def pathspec(self) -> str:
-        return f"{self.prefix}*.py"
+    def pathspecs(self) -> list[str]:
+        """One glob per source extension (`*.py`, ...) under the analysed folder."""
+        return [f"{self.prefix}*{ext}" for ext in EXTENSIONS]
 
     @property
     def project_root(self) -> Path:
@@ -148,12 +151,12 @@ def merge_base(repo: Repo, base: str, head: str) -> str:
 
 
 def list_files(repo: Repo, commit: str) -> list[str]:
-    """Project-relative `.py` paths in a commit."""
+    """Project-relative source paths (every language's extensions) in a commit."""
     args = ["ls-tree", "-r", "-z", "--name-only", commit]
     if repo.prefix:
         args += ["--", repo.prefix]
     names = _run(repo.root, args).decode("utf-8", "surrogateescape").split("\0")
-    return sorted(repo.to_project(name) for name in names if name.endswith(".py"))
+    return sorted(repo.to_project(name) for name in names if name.endswith(EXTENSIONS))
 
 
 def read_blobs(repo: Repo, commit: str, paths: list[str]) -> Snapshot:
@@ -182,13 +185,13 @@ def read_commit(repo: Repo, commit: str) -> Snapshot:
 
 
 def _ls_files(repo: Repo, *extra: str) -> list[str]:
-    args = ["ls-files", "-z", *extra, "--", repo.pathspec]
+    args = ["ls-files", "-z", *extra, "--", *repo.pathspecs]
     names = _run(repo.root, args).decode("utf-8", "surrogateescape").split("\0")
-    return sorted({repo.to_project(name) for name in names if name.endswith(".py")})
+    return sorted({repo.to_project(name) for name in names if name.endswith(EXTENSIONS)})
 
 
 def read_worktree(repo: Repo, untracked: bool) -> tuple[Snapshot, list[str]]:
-    """Tracked `.py` files from disk plus, optionally, untracked non-ignored ones.
+    """Tracked source files from disk plus, optionally, untracked non-ignored ones.
 
     Returns the snapshot and the untracked paths. Tracked files missing on disk are left
     out, so they count as deleted.
@@ -268,19 +271,19 @@ def parse_unified_diff(output: bytes) -> dict[str, FileHunks]:
 
 
 def diff(repo: Repo, base: str, head: str | None) -> tuple[set[str], dict[str, FileHunks]]:
-    """Changed `.py` paths and their hunks, project-relative.
+    """Changed source paths and their hunks, project-relative.
 
     `head=None` compares the working tree (staged and unstaged together) with `base`.
     Renames are reported as a delete plus an add.
     """
     common = ["--no-renames", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"]
     sides = [base] if head is None else [base, head]
-    spec = ["--", repo.pathspec]
+    spec = ["--", *repo.pathspecs]
     names_raw = _run(repo.root, ["diff", "--name-only", "-z", *common, *sides, *spec])
     names = {
         repo.to_project(name)
         for name in names_raw.decode("utf-8", "surrogateescape").split("\0")
-        if name.endswith(".py")
+        if name.endswith(EXTENSIONS)
     }
     out = _run(repo.root, ["diff", "--unified=0", "--text", *common, *sides, *spec])
     hunks = {

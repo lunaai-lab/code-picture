@@ -78,7 +78,7 @@ def test_invalid_toml(tmp_path: Path) -> None:
         ({"style": 1}, "string"),
         ({"untracked": "yes"}, "true or false"),
         ({"edge_labels": 1}, "edge_labels must be true or false"),
-        ({"formats": ["comment"]}, "unknown format"),
+        ({"formats": ["svg"]}, "unknown format"),
         ({"formats": []}, "at least one format"),
         ({"style": "fancy"}, "unknown style"),
         ({"max_nodes": 0}, "max_nodes"),

@@ -90,7 +90,9 @@ def test_module_entry_point(
 @pytest.mark.parametrize(
     "argv",
     [
-        ["diff", "--format", "comment"],
+        ["diff", "--format", "svg"],
+        ["diff", "--artifact-url", "http://example.invalid/a"],
+        ["map", "--artifact-url", "https://example.invalid/a"],
         ["diff", "--max-nodes", "0"],
         ["diff", "--depth", "-1"],
         ["diff", "--style", "fancy"],

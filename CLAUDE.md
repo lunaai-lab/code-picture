@@ -116,6 +116,7 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   is milestone 7). The Action (milestone 3) is `render/comment.py` + `--format comment`, with
   `examples/workflows/codepicture.yml` and its dogfood twin `.github/workflows/codepicture.yml`
   (a test keeps them identical apart from the install step). `/code-picture` (milestone 2) ships as
-  `src/codepicture/assets/skill/code-picture/SKILL.md` + `skill.py`; keep the dogfood copy in
-  `.claude/skills/code-picture/` identical (a test checks it). ADRs' `v0.x` labels map to milestones in order. Check `cli.py` before assuming
+  `src/codepicture/assets/skill/code-picture/SKILL.md` + `skill.py`; keep the dogfood copies in
+  `.claude/skills/code-picture/` and `.agents/skills/code-picture/` identical (a test checks them).
+  ADRs' `v0.x` labels map to milestones in order. Check `cli.py` before assuming
   a flag exists.

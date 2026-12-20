@@ -14,6 +14,13 @@ when one exists for that version.
   `sqlx`, ...), resolved through imports, static imports and declared types. Constructors
   that start a program or open a file count (`new ProcessBuilder("git")`,
   `Command::new("git")`, `new FileWriter(..)`); builder methods do not. See ADR 0007.
+- `codepicture install-skill` now supports **Gemini CLI** (`--agent gemini`:
+  `~/.gemini/skills/` or `.gemini/skills/`) and **Google Antigravity** (`--agent antigravity`:
+  `~/.gemini/config/skills/` or `.agents/skills/`), reusing the same packaged `SKILL.md`
+  (ADR 0008). `--agent all` writes all four user folders for `--scope user`, and
+  `.claude/skills/` plus `.agents/skills/` for `--scope project` (covering Claude Code,
+  Copilot, Gemini CLI and Antigravity without redundant copies). This repo also dogfoods
+  `.agents/skills/code-picture/SKILL.md`.
 - `install.py --extras java,csharp,rust` (or `all`) installs the language parsers into the
   installer's private venv: exact pins from the wheel's metadata, SHA-256 hashes from
   `requirements-extras.txt` (now in every release archive, covered by its `SHA256SUMS`),

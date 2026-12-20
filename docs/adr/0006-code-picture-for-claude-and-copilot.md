@@ -116,6 +116,11 @@ All of the above is version-dependent and moving fast. Re-check the sources when
 
 ## Decision 4: installation
 
+> **Amended by [ADR 0008](0008-code-picture-for-gemini-and-antigravity.md):** `install-skill`
+> also supports `gemini` and `antigravity` (`--agent claude|copilot|gemini|antigravity|all`),
+> `--scope project --agent all` writes `.claude/skills/` and `.agents/skills/`, and this repo
+> dogfoods both directories.
+
 `codepicture install-skill [--agent claude|copilot|all] [--scope user|project] [--force]`
 
 | `--agent` | `--scope user` (default) | `--scope project` |

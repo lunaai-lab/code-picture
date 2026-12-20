@@ -8,12 +8,16 @@ module-level node. Files whose tree has an error node are skipped, like Python s
 
 from __future__ import annotations
 
-import posixpath
 import re
-from collections.abc import Callable, Mapping
 from typing import Any
 
-from codepicture.languages.typed import TypedResolver
+from codepicture.languages.treesitter import (
+    TreeSitterLanguage,
+    mark_overloads,
+    own_lines,
+    short,
+    text,
+)
 from codepicture.models import (
     MODULE_LEVEL_NAME,
     CallSite,
@@ -43,7 +47,6 @@ _LITERALS = {
     "null_literal",
     "array_creation_expression",
 }
-_ARG_LIMIT = 80
 
 # Object, String and common collection, stream and Optional methods (ADR 0005, Decision 6).
 DENYLIST = frozenset(
@@ -63,33 +66,13 @@ DENYLIST = frozenset(
 )
 
 
-def _load() -> Any:
-    import tree_sitter
-    import tree_sitter_java
-
-    return tree_sitter.Parser(tree_sitter.Language(tree_sitter_java.language()))
-
-
-def _text(node: Any) -> str:
-    return str(node.text.decode("utf-8", "replace"))
-
-
-def _short(text: str) -> str:
-    text = " ".join(text.split())
-    return text if len(text) <= _ARG_LIMIT else text[: _ARG_LIMIT - 3] + "..."
-
-
 class _Extractor:
-    def __init__(self, info: ModuleInfo, line_count: int) -> None:
+    def __init__(self, info: ModuleInfo) -> None:
         self.info = info
-        info.line_owner = [""] * (line_count + 2)
         self.overloads: dict[str, int] = {}
 
     def _own(self, sid: str, node: Any) -> None:
-        owner = self.info.line_owner
-        start, end = node.start_point[0] + 1, node.end_point[0] + 1
-        for line in range(start, min(end, len(owner) - 1) + 1):
-            owner[line] = sid
+        own_lines(self.info, sid, node)
 
     def collect(self, root: Any) -> None:
         info = self.info
@@ -116,26 +99,12 @@ class _Extractor:
                 self._import(child)
             elif child.type in _TYPES:
                 self._type(child, outer="")
-        for sid, count in self.overloads.items():
-            if count > 1:
-                symbol = info.symbols[sid]
-                info.symbols[sid] = Symbol(
-                    symbol.id,
-                    symbol.name,
-                    symbol.qualname,
-                    symbol.module,
-                    symbol.path,
-                    symbol.kind,
-                    symbol.start_line,
-                    symbol.end_line,
-                    symbol.class_id,
-                    f"{symbol.signature} (+{count - 1} overloads)",
-                )
+        mark_overloads(info, self.overloads)
 
     def _import(self, node: Any) -> None:
-        text = _text(node).removeprefix("import").strip().removesuffix(";").strip()
-        static = text.startswith("static ")
-        name = text.removeprefix("static ").replace(" ", "")
+        body = text(node).removeprefix("import").strip().removesuffix(";").strip()
+        static = body.startswith("static ")
+        name = body.removeprefix("static ").replace(" ", "")
         line = node.start_point[0] + 1
         if name.endswith(".*"):
             self.info.star_imports.append(name[:-2])
@@ -146,7 +115,7 @@ class _Extractor:
 
     def _type(self, node: Any, outer: str) -> None:
         info = self.info
-        name = _text(node.child_by_field_name("name"))
+        name = text(node.child_by_field_name("name"))
         prefix = outer or info.package
         type_id = f"{prefix}.{name}" if prefix else name
         qualname = type_id.removeprefix(f"{info.package}.") if info.package else type_id
@@ -168,16 +137,16 @@ class _Extractor:
         self._own(type_id, node)
         superclass = node.child_by_field_name("superclass")
         if superclass is not None:
-            decl.bases += [_text(c) for c in superclass.named_children]
+            decl.bases += [text(c) for c in superclass.named_children]
         for child in node.named_children:
             if child.type in ("super_interfaces", "extends_interfaces"):
                 for type_list in child.named_children:
-                    decl.bases += [_text(c) for c in type_list.named_children]
+                    decl.bases += [text(c) for c in type_list.named_children]
         params = node.child_by_field_name("parameters")  # record components
         if params is not None:
             for param in params.named_children:
                 if param.type == "formal_parameter":
-                    decl.fields[_text(param.child_by_field_name("name"))] = _text(
+                    decl.fields[text(param.child_by_field_name("name"))] = text(
                         param.child_by_field_name("type")
                     )
         body = node.child_by_field_name("body")
@@ -189,9 +158,9 @@ class _Extractor:
             elif member.type in ("method_declaration", "constructor_declaration"):
                 self._method(member, decl, qualname)
             elif member.type == "field_declaration":
-                written = _text(member.child_by_field_name("type"))
+                written = text(member.child_by_field_name("type"))
                 for declarator in member.children_by_field_name("declarator"):
-                    decl.fields[_text(declarator.child_by_field_name("name"))] = written
+                    decl.fields[text(declarator.child_by_field_name("name"))] = written
                 self._calls(member, type_id, {}, decl)
             elif member.type == "enum_body_declarations":
                 for inner in member.named_children:
@@ -200,7 +169,7 @@ class _Extractor:
                     elif inner.type in _TYPES:
                         self._type(inner, outer=type_id)
             elif member.type == "enum_constant":
-                decl.fields[_text(member.child_by_field_name("name"))] = name
+                decl.fields[text(member.child_by_field_name("name"))] = name
                 self._calls(member, type_id, {}, decl)
             elif member.type in ("static_initializer", "block"):
                 self._calls(member, type_id, {}, decl)
@@ -208,7 +177,7 @@ class _Extractor:
     def _method(self, node: Any, decl: TypeDecl, type_qualname: str) -> None:
         info = self.info
         is_ctor = node.type == "constructor_declaration"
-        name = decl.name if is_ctor else _text(node.child_by_field_name("name"))
+        name = decl.name if is_ctor else text(node.child_by_field_name("name"))
         sid = f"{decl.id}.{name}"
         params = node.child_by_field_name("parameters")
         locals_: dict[str, str] = {}
@@ -217,15 +186,15 @@ class _Extractor:
             if param.type in ("formal_parameter", "spread_parameter"):
                 type_node = param.child_by_field_name("type") or param.named_children[0]
                 name_node = param.child_by_field_name("name") or param.named_children[-1]
-                written = _text(type_node)
+                written = text(type_node)
                 if param.type == "spread_parameter":
                     written += "..."
                     name_node = param.named_children[-1]
                     if name_node.type == "variable_declarator":
                         name_node = name_node.child_by_field_name("name")
-                locals_[_text(name_node)] = written
-                rendered.append(f"{written} {_text(name_node)}")
-        returns = decl.name if is_ctor else _text(node.child_by_field_name("type"))
+                locals_[text(name_node)] = written
+                rendered.append(f"{written} {text(name_node)}")
+        returns = decl.name if is_ctor else text(node.child_by_field_name("type"))
         signature = f"({', '.join(rendered)}) → {returns}"
         if sid not in info.symbols:
             info.symbols[sid] = Symbol(
@@ -258,34 +227,34 @@ class _Extractor:
             current = stack.pop()
             kind = current.type
             if kind == "local_variable_declaration":
-                written = _text(current.child_by_field_name("type"))
+                written = text(current.child_by_field_name("type"))
                 for declarator in current.children_by_field_name("declarator"):
                     value = declarator.child_by_field_name("value")
                     local_type = written
                     if written == "var":
                         local_type = ""
                         if value is not None and value.type == "object_creation_expression":
-                            local_type = _text(value.child_by_field_name("type"))
-                    locals_[_text(declarator.child_by_field_name("name"))] = local_type
+                            local_type = text(value.child_by_field_name("type"))
+                    locals_[text(declarator.child_by_field_name("name"))] = local_type
             elif kind == "enhanced_for_statement":
-                written = _text(current.child_by_field_name("type"))
-                locals_[_text(current.child_by_field_name("name"))] = (
+                written = text(current.child_by_field_name("type"))
+                locals_[text(current.child_by_field_name("name"))] = (
                     "" if written == "var" else written
                 )
             elif kind == "catch_formal_parameter":
                 types = [c for c in current.named_children if c.type == "catch_type"]
-                caught = [_text(t) for t in types[0].named_children] if types else []
+                caught = [text(t) for t in types[0].named_children] if types else []
                 name_node = current.child_by_field_name("name")
                 if name_node is not None:  # a multi-catch has no single type
-                    locals_[_text(name_node)] = caught[0] if len(caught) == 1 else ""
+                    locals_[text(name_node)] = caught[0] if len(caught) == 1 else ""
             elif kind == "lambda_expression":
                 params = current.child_by_field_name("parameters")
                 if params is not None and params.type == "identifier":
-                    locals_[_text(params)] = ""
+                    locals_[text(params)] = ""
             elif kind == "method_invocation":
                 self._invocation(current, caller, locals_)
             elif kind == "object_creation_expression":
-                written = _text(current.child_by_field_name("type"))
+                written = text(current.child_by_field_name("type"))
                 self._add(caller, ReceiverKind.NEW, (written,), current, written)
             elif kind == "explicit_constructor_invocation":
                 head = current.child_by_field_name("constructor")
@@ -297,7 +266,7 @@ class _Extractor:
             stack.extend(reversed(current.named_children))
 
     def _invocation(self, node: Any, caller: str, locals_: dict[str, str]) -> None:
-        name = _text(node.child_by_field_name("name"))
+        name = text(node.child_by_field_name("name"))
         obj = node.child_by_field_name("object")
         if obj is None:
             self._add(caller, ReceiverKind.BARE, (name,), node)
@@ -307,7 +276,7 @@ class _Extractor:
         elif obj.type == "super":
             self._add(caller, ReceiverKind.SUPER, ("super", name), node)
         elif obj.type in ("identifier", "field_access") and _is_dotted(obj):
-            parts = (*_text(obj).replace(" ", "").split("."), name)
+            parts = (*text(obj).replace(" ", "").split("."), name)
             receiver_type = ""
             if len(parts) == 2 and parts[0] in locals_:
                 receiver_type = locals_[parts[0]]
@@ -329,7 +298,7 @@ class _Extractor:
         receiver_type: str = "",
     ) -> None:
         args = node.child_by_field_name("arguments")
-        arg_text = _short(_text(args)[1:-1]) if args is not None else ""
+        arg_text = short(text(args)[1:-1]) if args is not None else ""
         if receiver is ReceiverKind.NEW:
             receiver_type, parts = parts[0], (parts[0].split("<")[0].rsplit(".", 1)[-1],)
         self.info.calls.append(
@@ -338,7 +307,7 @@ class _Extractor:
                 receiver,
                 parts,
                 node.start_point[0] + 1,
-                _short(_text(node)),
+                short(text(node)),
                 arg_text,
                 receiver_type,
             )
@@ -355,56 +324,20 @@ def _is_dotted(node: Any) -> bool:
     return False
 
 
-class JavaLanguage:
-    name: str = "java"
+class JavaLanguage(TreeSitterLanguage):
+    name = "java"
+    label = "Java"
+    extra = "java"
     extensions: tuple[str, ...] = (".java",)
     default_excludes: tuple[str, ...] = ("**/target/", "**/build/", "**/bin/")
-    extra: str = "java"
-    label: str = "Java"
+    denylist = DENYLIST
+    package_pattern = _PACKAGE
 
-    def __init__(self, loader: Callable[[], Any] = _load) -> None:
-        self._loader = loader
-        self._parser: Any = None
-        self._missing = False
+    def load(self) -> Any:
+        import tree_sitter
+        import tree_sitter_java
 
-    def available(self) -> bool:
-        if self._parser is None and not self._missing:
-            try:
-                self._parser = self._loader()
-            except ImportError:
-                self._missing = True
-        return self._parser is not None
+        return tree_sitter.Parser(tree_sitter.Language(tree_sitter_java.language()))
 
-    def base_denylist(self) -> frozenset[str]:
-        return DENYLIST
-
-    def module_names(
-        self, files: Mapping[str, bytes], src_roots: tuple[str, ...]
-    ) -> dict[str, tuple[str, bool]]:
-        """`<package>.<FileStem>`, made unique with `_` on a clash."""
-        names: dict[str, tuple[str, bool]] = {}
-        used: set[str] = set()
-        for path in sorted(files):
-            match = _PACKAGE.search(files[path])
-            stem = posixpath.basename(path).removesuffix(".java")
-            name = f"{match.group(1).decode()}.{stem}" if match else stem
-            while name in used:
-                name += "_"
-            used.add(name)
-            names[path] = (name, False)
-        return names
-
-    def parse(self, path: str, source: bytes, module: str, is_package: bool) -> ModuleInfo | None:
-        if not self.available():
-            return None
-        tree = self._parser.parse(source)
-        if tree.root_node.has_error:
-            return None
-        match = _PACKAGE.search(source)
-        info = ModuleInfo(module=module, path=path, is_package=False)
-        info.package = match.group(1).decode() if match else ""
-        _Extractor(info, source.count(b"\n") + 1).collect(tree.root_node)
-        return info
-
-    def resolver(self, modules: dict[str, ModuleInfo], denylist: frozenset[str]) -> TypedResolver:
-        return TypedResolver(modules, denylist)
+    def extract(self, info: ModuleInfo, root: Any) -> None:
+        _Extractor(info).collect(root)

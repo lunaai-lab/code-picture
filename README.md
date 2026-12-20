@@ -104,11 +104,13 @@ release. Report bugs in [GitHub issues](https://github.com/lunaai-lab/code-pictu
 - **Dashed "likely" edges can be wrong.** A method call on an object of unknown type is
   linked to the only method with that name in the repo, which may belong to another class.
 - **Return types marked `~` are guessed** from `return` statements, not checked.
-- **External interactions are highlighted in Python only.** Java, C# and Rust diagrams do
-  not mark network, process, file or database access yet.
 - **External interactions are matched by library name.** A call on a client object of
   unknown type (`session.get(url)`) is not marked; the call that creates it
-  (`requests.Session()`) is. Internal wrapper libraries are not recognised.
+  (`requests.Session()`) is. Internal wrapper libraries are not recognised. In Java, C# and
+  Rust only declared types count: a local declared with `var` or `let` without a type is
+  followed only when it is initialised with `new T(..)` (Rust: `T::new(..)`), and builder
+  chains are marked once, where the builder is created (`new ProcessBuilder("git")`,
+  `Command::new("git")`).
 - **Files your Python cannot parse are skipped** (syntax errors, or syntax newer than the
   Python that runs `codepicture`). They are named in the footer. Install with the newest
   Python your code needs.
@@ -393,6 +395,18 @@ colour, the same in every diagram:
   counts and a repo module that happens to be called `requests` does not. Method calls on
   objects of unknown type (`session.get(url)`) are not detected; the call that creates the
   client (`requests.Session()`, `sqlite3.connect()`) is.
+- Java, C# and Rust use the same categories, icons and colours. Names resolve through
+  imports, `using`/`use`, wildcard and static imports, `java.lang`, the SDK's implicit
+  `System`/`System.IO`/`System.Net.Http` usings, and the declared types of fields, parameters
+  and locals; a repo type with a library's name never counts. For example:
+
+  | Category | Java | C# | Rust |
+  |----------|------|----|------|
+  | 🌐 Network | `java.net.http.HttpClient`, `Socket`, OkHttp, Apache HttpClient, `RestTemplate`, `WebClient`, gRPC, AWS SDK | `HttpClient`, `WebClient`, `WebRequest`, `System.Net.Sockets`, gRPC, AWS SDK | `reqwest`, `hyper`, `ureq`, `surf`, `tonic`, `std::net`, `tokio::net`, `aws_sdk_*` |
+  | ⚙️ / 💻 Tool or shell | `new ProcessBuilder(..)`, `Runtime.getRuntime().exec(..)` | `Process.Start(..)`, `new ProcessStartInfo { FileName = .. }` | `std::process::Command::new(..)`, `tokio::process::Command::new(..)` |
+  | 📄 File I/O | `java.nio.file.Files`, `FileInputStream`/`FileWriter`/..., `File.delete()`/`mkdirs()`/... | `File`, `Directory`, `FileStream`, `StreamReader`/`StreamWriter`, `FileInfo.Delete()`/... | `std::fs`, `tokio::fs`, `tempfile` |
+  | 🗄️ Database | JDBC (`DriverManager`, `Connection`, `Statement`), Spring JDBC, Jedis, MongoDB | ADO.NET providers (SqlClient, Sqlite, Npgsql, MySQL), Dapper, StackExchange.Redis, MongoDB | `sqlx`, `diesel`, `rusqlite`, `postgres`, `mysql`, `redis`, `mongodb`, `sea_orm` |
+  | 🔑 Environment | `System.getenv(..)` | `Environment.GetEnvironmentVariable(..)` | `std::env::var(..)`, `var_os`, `set_var`, `dotenvy` |
 - On by default. Turn off with `--no-external` or `external = false`.
 
 ## Interfaces

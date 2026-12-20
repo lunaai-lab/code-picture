@@ -8,6 +8,12 @@ when one exists for that version.
 
 ## Unreleased
 
+- External interactions are highlighted in Java, C# and Rust too, with the same six
+  categories, icons and colours as Python: JDK/BCL/std network, process, file, database and
+  environment APIs and common libraries (OkHttp, Spring, JDBC, Dapper, Npgsql, `reqwest`,
+  `sqlx`, ...), resolved through imports, static imports and declared types. Constructors
+  that start a program or open a file count (`new ProcessBuilder("git")`,
+  `Command::new("git")`, `new FileWriter(..)`); builder methods do not. See ADR 0007.
 - `install.py --extras java,csharp,rust` (or `all`) installs the language parsers into the
   installer's private venv: exact pins from the wheel's metadata, SHA-256 hashes from
   `requirements-extras.txt` (now in every release archive, covered by its `SHA256SUMS`),

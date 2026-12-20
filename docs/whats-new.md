@@ -13,6 +13,7 @@ commit titles are not clear to a user. Technical detail stays in `CHANGELOG.md`.
 
 ### Added
 
+- **External interactions in Java, C# and Rust.** Network calls, external tools, shell scripts, file I/O, databases and environment variables get the same icons and colours as in Python, for example `new ProcessBuilder("git")`, `File.ReadAllText(..)` or `std::env::var("API_TOKEN")`.
 - **The installer sets up Java, C# and Rust too.** Run `install.py --extras java,csharp,rust` (or `--extras all`) and the parsers are downloaded and hash-checked for you; `--upgrade` keeps them. No separate `pip install` needed.
 - **Rust.** Install `codepicture[rust]` for the same pictures in Rust code. A call on a trait with several implementations shows a dashed edge to each one.
 - **C#.** Install `codepicture[csharp]` for the same pictures in C# code, including `partial` classes split across files.

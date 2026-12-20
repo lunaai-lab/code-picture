@@ -15,6 +15,7 @@ Source and issues: https://github.com/lunaai-lab/code-picture
 | `install.sh`, `install.ps1` | Wrappers that find Python 3.11+ and run `install.py` (macOS/Linux, Windows) |
 | `codepicture-{{VERSION}}-py3-none-any.whl` | The package. `install.py` installs this file |
 | `codepicture-{{VERSION}}.tar.gz` | The source distribution |
+| `requirements-extras.txt` | Pinned SHA-256 hashes of the Java, C# and Rust parsers (`--extras`) |
 | `SHA256SUMS` | Checksums of the files above; `install.py` checks the wheel against it |
 | `LICENSE` | MIT |
 
@@ -37,6 +38,16 @@ It installs the wheel from this folder into a private environment, checks it aga
   new terminal afterwards.
 
 Check it: `codepicture --version` should print `codepicture {{VERSION}}`.
+
+Java, C# or Rust code too? Add the language parsers (tree-sitter), downloaded from PyPI and
+checked against the hashes in `requirements-extras.txt`:
+
+```bash
+python3 -I install.py --extras java,csharp,rust  # or --extras all; --extras none removes them
+```
+
+Without them those files are skipped, with a hint in the diagram's footer. `--upgrade` keeps
+the extras you chose.
 
 Prefer your own environment? `pip install codepicture-{{VERSION}}-py3-none-any.whl` works too
 (no dependencies).

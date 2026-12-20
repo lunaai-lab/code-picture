@@ -8,6 +8,12 @@ when one exists for that version.
 
 ## Unreleased
 
+- `install.py --extras java,csharp,rust` (or `all`) installs the language parsers into the
+  installer's private venv: exact pins from the wheel's metadata, SHA-256 hashes from
+  `requirements-extras.txt` (now in every release archive, covered by its `SHA256SUMS`),
+  `pip --require-hashes --only-binary :all: --no-deps` from PyPI. `--extras none` removes them,
+  `--upgrade` keeps them, and `install.json` records them. The installer CI job installs a
+  bundle with `--extras all` and draws the Java, C# and Rust fixtures with it.
 - External interactions are highlighted: functions that call the network, run an external
   tool, run a shell or script, touch files, a database or environment variables get a
   category icon (🌐 ⚙️ 💻 📄 🗄️ 🔑), and each category gets one coloured node with

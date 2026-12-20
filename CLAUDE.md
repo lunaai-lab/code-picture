@@ -72,7 +72,8 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   (policy, see below; not checked by the scan). Network access only in explicit opt-in
   commands: the CLI and its HTML page make none; only the maintainer script
   `scripts/update_mermaid.py` (npm registry) and the user installer `scripts/install.py`
-  (this repo's GitHub Releases only) download.
+  (this repo's GitHub Releases only; with `--extras`, pip fetches the tree-sitter wheels
+  from PyPI with `--require-hashes` against the bundled `requirements-extras.txt`) download.
 
 ## Constraints that aren't obvious
 

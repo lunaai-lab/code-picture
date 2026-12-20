@@ -14,6 +14,13 @@ when one exists for that version.
   coloured arrows labelled by what is called (`git`, `requests.get`, `$HOME`). The HTML
   adds a legend entry per category and an External interactions table with `file:line`.
   On by default; `--no-external` or `external = false` turns it off. See ADR 0007.
+- GitHub Action: `--format comment` renders the sticky PR comment (marker, head SHA, `clean`
+  Mermaid, impact summary, `<details>` overflow table, footer, artifact link, 👍/👎 prompt,
+  summary-only fallback past 65,536 characters) and `--artifact-url URL` links the HTML.
+  `--format comment` is an error with `map` or `--head WORKTREE` (skipped when it only comes
+  from config). `examples/workflows/codepicture.yml` for pilot repos; this repo dogfoods it.
+- A full-SHA `--base` is shown as a short SHA in the diagram title.
+
 - `/code-picture` command for Claude Code, GitHub Copilot CLI and VS Code Copilot Chat: one
   shared agent skill (ADR 0006) that runs `codepicture diff . --head WORKTREE` and shows the
   Mermaid diagram, a short impact summary and the HTML path. `codepicture install-skill

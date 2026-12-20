@@ -45,6 +45,10 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   (`read_commit`), not checkouts, so base and head are both parsed without touching the
   working tree. `WORKTREE` is a pseudo-ref for staged + unstaged + untracked files.
   `default_base` order: config `base`, `origin/HEAD`, `origin/main`, `main`, `origin/master`, `master`.
+- `languages/`: the `LanguageParser` interface (ADR 0005) and registry (`LANGUAGES`,
+  `EXTENSIONS`); `languages/python.py` wraps `parser.py` + `resolver.py`. `graph.py` builds one
+  `Graph` from all languages (per-language default excludes and base denylist; `denylist`
+  arg = extra names). `git.py` lists files by `EXTENSIONS`. New languages plug in here.
 - `parser.py`: `ast` → `ModuleInfo` (symbols, imports, call sites, signatures, inferred returns).
 - `resolver.py`: builds a `Graph`. Imports (incl. relative/aliased/star/re-exports),
   `self`/`cls`/`super()` along repo base classes, `Foo()` → `Foo.__init__`. Unknown-receiver
@@ -100,8 +104,10 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   ships inside the release archives; it is not part of the package. Run from an unpacked
   archive it installs the bundled wheel; `--upgrade`/`--version` download the release zip. Private venv per user, launcher runs
   `python -I -m codepicture`. Behaviour and safety rules: `docs/install.md`.
-- README documents some not-yet-built features by milestone, not version (e.g. `--format
-  comment` is milestone 3, SVG/PNG/PDF milestone 7). `/code-picture` (milestone 2) ships as
+- README documents some not-yet-built features by milestone, not version (e.g. SVG/PNG/PDF
+  is milestone 7). The Action (milestone 3) is `render/comment.py` + `--format comment`, with
+  `examples/workflows/codepicture.yml` and its dogfood twin `.github/workflows/codepicture.yml`
+  (a test keeps them identical apart from the install step). `/code-picture` (milestone 2) ships as
   `src/codepicture/assets/skill/code-picture/SKILL.md` + `skill.py`; keep the dogfood copy in
   `.claude/skills/code-picture/` identical (a test checks it). ADRs' `v0.x` labels map to milestones in order. Check `cli.py` before assuming
   a flag exists.

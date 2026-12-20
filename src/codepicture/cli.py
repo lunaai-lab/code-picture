@@ -7,17 +7,24 @@ import sys
 import tempfile
 import webbrowser
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from codepicture import __version__, git, skill
 from codepicture.config import FORMATS, STYLES, Config, ConfigError, load_config
 from codepicture.models import View
 from codepicture.pipeline import analyse_diff, analyse_map
+from codepicture.render.comment import render_comment
 from codepicture.render.html import render_html
 from codepicture.render.mermaid import render_mermaid
 from codepicture.render.summary import impact_lines
 
-_EXTENSIONS = {"mermaid": "mmd", "html": "html"}
+_EXTENSIONS = {"mermaid": "mmd", "html": "html", "comment": "md"}
+
+
+def _file_name(kind: str, fmt: str) -> str:
+    """`diff.mmd`, `diff.html`, `map.*`; the PR comment is always `comment.md`."""
+    return "comment.md" if fmt == "comment" else f"{kind}.{_EXTENSIONS[fmt]}"
 
 
 def _positive(value: str) -> int:
@@ -32,6 +39,36 @@ def _non_negative(value: str) -> int:
     if number < 0:
         raise argparse.ArgumentTypeError("must be 0 or more")
     return number
+
+
+def _artifact_url(value: str) -> str:
+    if (
+        value
+        and not value.startswith("https://")
+        or any(c.isspace() or c in "()<>[]" for c in value)
+    ):
+        raise argparse.ArgumentTypeError("must be an https:// URL without spaces or brackets")
+    return value
+
+
+def _check_comment(args: argparse.Namespace, config: Config) -> Config:
+    """PR comments describe two committed SHAs (ADR 0003, Decision 1).
+
+    `--format comment` with `map` or `--head WORKTREE` is an error; `comment` in the config
+    `formats` is just left out there.
+    """
+    if "comment" not in config.formats:
+        return config
+    if args.command == "map":
+        reason = "--format comment is for diff only, not map"
+    elif args.head == git.WORKTREE:
+        reason = "--format comment needs committed refs; it cannot use --head WORKTREE"
+    else:
+        return config
+    if config.formats_from_cli:
+        raise ConfigError(reason)
+    kept = tuple(fmt for fmt in config.formats if fmt != "comment") or ("mermaid",)
+    return replace(config, formats=kept)
 
 
 def _add_common(parser: argparse.ArgumentParser) -> None:
@@ -119,6 +156,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     diff.add_argument("--head", default="HEAD", help="head ref or WORKTREE (default: HEAD)")
     diff.add_argument("--depth", type=_non_negative, help="caller/callee hops (default: 1)")
+    diff.add_argument(
+        "--artifact-url",
+        type=_artifact_url,
+        default="",
+        help="workflow artifact link shown in --format comment",
+    )
     map_parser = _new_parser(
         commands,
         "map",
@@ -177,7 +220,9 @@ def _write_stdout(text: str) -> None:
         sys.stdout.write(text)
 
 
-def _render(view: View, fmt: str, config: Config) -> str:
+def _render(view: View, fmt: str, config: Config, artifact_url: str = "") -> str:
+    if fmt == "comment":
+        return render_comment(view, artifact_url=artifact_url, labels=config.edge_labels)
     if fmt == "html":
         return render_html(view, config.style, labels=config.edge_labels)
     return render_mermaid(view, config.style, labels=config.edge_labels)
@@ -196,7 +241,7 @@ def _emit(view: View, config: Config, args: argparse.Namespace) -> int:
     if out_dir is None and not args.open:
         formats = config.formats if config.formats_from_cli else ("mermaid",)
         if len(formats) == 1:
-            _write_stdout(_render(view, formats[0], config))
+            _write_stdout(_render(view, formats[0], config, getattr(args, "artifact_url", "")))
             return 0
     else:
         formats = config.formats
@@ -212,8 +257,8 @@ def _emit(view: View, config: Config, args: argparse.Namespace) -> int:
     written: list[Path] = []
     rendered: dict[str, str] = {}
     for fmt in formats:
-        target = out_dir / f"{view.kind}.{_EXTENSIONS[fmt]}"
-        rendered[fmt] = _render(view, fmt, config)
+        target = out_dir / _file_name(view.kind, fmt)
+        rendered[fmt] = _render(view, fmt, config, getattr(args, "artifact_url", ""))
         target.write_text(rendered[fmt], encoding="utf-8", newline="\n")
         written.append(target)
     if to_temp and "mermaid" in rendered:
@@ -262,6 +307,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             edge_labels=False if args.no_edge_labels else None,
             external=False if args.no_external else None,
         )
+        config = _check_comment(args, config)
         if args.command == "diff":
             view = analyse_diff(repo, config, args.base, args.head)
         else:

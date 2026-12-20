@@ -3,12 +3,18 @@
 Detection works on the fully qualified name a call resolves to through the file's imports
 (`import subprocess as sp; sp.run(...)` is `subprocess.run`), so a repo module that happens
 to be called `requests` is never mistaken for the library. Method calls on objects whose
-type is unknown (`session.get(url)`) are not detected, except a few `pathlib`-style file
-methods (`.read_text()`, `.write_bytes()`, ...) that have no other common meaning.
+type is unknown (`session.get(url)`) are not detected, except a few Python `pathlib`-style
+file methods (`.read_text()`, `.write_bytes()`, ...) that have no other common meaning.
+
+Java, C# and Rust use the same categories with their own tables (`JAVA`, `CSHARP`, `RUST`).
+Their resolvers name a constructor call `<Type>.new` (Rust: `Type::new`, its usual spelling),
+so a table can say "constructing X is external" while X's other methods are not.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from codepicture.models import CallSite, ReceiverKind
@@ -193,9 +199,10 @@ _PREFIXES: dict[str, str] = {
     ),
 }
 # Not I/O even though their module is: lookups and pure helpers.
-_NOT_EXTERNAL = frozenset(
-    {
-        "shutil.which",
+_PREFIXES.update(
+    dict.fromkeys(
+        (
+            "shutil.which",
         "shutil.get_terminal_size",
         "tempfile.gettempdir",
         "tempfile.gettempprefix",
@@ -205,8 +212,10 @@ _NOT_EXTERNAL = frozenset(
         "socket.htons",
         "socket.ntohs",
         "socket.htonl",
-        "socket.ntohl",
-    }
+            "socket.ntohl",
+        ),
+        "",
+    )
 )
 _PROCESS_STARTS = ("os.exec", "os.spawn")
 _PATH_METHODS = frozenset(
@@ -219,19 +228,250 @@ _SCRIPT_SUFFIXES = (".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd")
 _EXCEPTION_SUFFIXES = ("Error", "Exception", "Warning")
 
 
-def _category(qualified: str) -> str:
-    if qualified in _NOT_EXTERNAL:
+class Rules:
+    """A table of qualified-name prefixes -> category; the longest match wins.
+
+    A category of "" marks a name as explicitly not external (e.g. a builder's methods
+    under a constructor that is), so includes and exclusions live in one table.
+    """
+
+    def __init__(self, table: Mapping[str, str], sep: str = ".") -> None:
+        self.table = dict(table)
+        self.sep = sep
+        self._stems = {
+            sep.join(key.split(sep)[:cut]) for key in table for cut in range(1, key.count(sep) + 1)
+        }
+
+    def lookup(self, qualified: str) -> str | None:
+        """Category of the longest matching prefix, "" if excluded, None if nothing matches."""
+        parts = qualified.split(self.sep)
+        for cut in range(len(parts), 0, -1):
+            found = self.table.get(self.sep.join(parts[:cut]))
+            if found is not None:
+                return found
+        return None
+
+    def knows(self, name: str) -> bool:
+        """True if `name` is in the table or a prefix of an entry (`java.net.Socket`)."""
+        return self.lookup(name) is not None or name in self._stems
+
+    def category(self, qualified: str) -> str:
+        parts = qualified.split(self.sep)
+        name = parts[-2] if parts[-1] == "new" and len(parts) > 1 else parts[-1]
+        if name.endswith(_EXCEPTION_SUFFIXES):
+            return ""  # requests.HTTPError(...) builds an exception, it does not connect
+        if self is PYTHON and qualified.startswith(_PROCESS_STARTS):
+            return PROCESS
+        return self.lookup(qualified) or ""
+
+
+PYTHON = Rules(_PREFIXES)
+
+
+def _table(**groups: tuple[str, ...]) -> dict[str, str]:
+    """`network=(...), file=(...), none=(...)` -> one prefix table ("none" = not external)."""
+    table: dict[str, str] = {}
+    for category, names in groups.items():
+        table.update(dict.fromkeys(names, "" if category == "none" else category))
+    return table
+
+
+JAVA = Rules(
+    _table(
+        network=(
+            "java.net.http.HttpClient",
+            "java.net.Socket.new",
+            "java.net.ServerSocket.new",
+            "java.net.DatagramSocket.new",
+            "java.net.URL.openConnection",
+            "java.net.URL.openStream",
+            "java.net.HttpURLConnection",
+            "java.net.URLConnection",
+            "java.nio.channels.SocketChannel",
+            "java.nio.channels.ServerSocketChannel",
+            "okhttp3.OkHttpClient",
+            "okhttp3.Call",
+            "org.apache.http",
+            "org.apache.hc",
+            "org.springframework.web.client.RestTemplate",
+            "org.springframework.web.reactive.function.client.WebClient",
+            "io.grpc",
+            "software.amazon.awssdk",
+            "com.amazonaws",
+        ),
+        process=("java.lang.ProcessBuilder.new", "java.lang.Runtime.exec"),
+        file=(
+            "java.nio.file.Files",
+            "java.io.FileInputStream.new",
+            "java.io.FileOutputStream.new",
+            "java.io.FileReader.new",
+            "java.io.FileWriter.new",
+            "java.io.PrintWriter.new",
+            "java.io.RandomAccessFile.new",
+            *(
+                f"java.io.File.{name}"
+                for name in (
+                    "delete",
+                    "mkdir",
+                    "mkdirs",
+                    "createNewFile",
+                    "createTempFile",
+                    "renameTo",
+                    "list",
+                    "listFiles",
+                    "exists",
+                    "length",
+                )
+            ),
+        ),
+        database=(
+            "java.sql.DriverManager",
+            "java.sql.Connection",
+            "java.sql.Statement",
+            "java.sql.PreparedStatement",
+            "java.sql.CallableStatement",
+            "javax.sql.DataSource",
+            "org.springframework.jdbc",
+            "redis.clients.jedis",
+            "com.mongodb",
+        ),
+        env=("java.lang.System.getenv",),
+        none=(
+            "java.net.http.HttpRequest",
+            "java.net.http.HttpResponse",
+            "java.net.URI",
+            "java.net.URL.new",
+            "okhttp3.Request",
+            "okhttp3.RequestBody",
+            "okhttp3.MediaType",
+            "java.lang.ProcessBuilder",
+            "java.nio.file.Paths",
+            "java.nio.file.Path",
+            "java.io.File.new",
+        ),
+    )
+)
+
+CSHARP = Rules(
+    _table(
+        network=(
+            "System.Net.Http.HttpClient",
+            "System.Net.WebClient",
+            "System.Net.WebRequest",
+            "System.Net.HttpWebRequest",
+            "System.Net.Sockets",
+            "System.Net.Dns",
+            "Grpc",
+            "Amazon",
+        ),
+        process=(
+            "System.Diagnostics.Process.Start",
+            "System.Diagnostics.ProcessStartInfo.new",
+        ),
+        file=(
+            "System.IO.File",
+            "System.IO.Directory",
+            "System.IO.FileStream.new",
+            "System.IO.StreamReader.new",
+            "System.IO.StreamWriter.new",
+            *(
+                f"System.IO.{owner}.{name}"
+                for owner in ("FileInfo", "DirectoryInfo")
+                for name in (
+                    "Create",
+                    "CreateText",
+                    "Delete",
+                    "MoveTo",
+                    "CopyTo",
+                    "Open",
+                    "OpenRead",
+                    "OpenWrite",
+                    "OpenText",
+                    "AppendText",
+                    "GetFiles",
+                    "GetDirectories",
+                    "EnumerateFiles",
+                )
+            ),
+        ),
+        database=(
+            "System.Data.SqlClient",
+            "Microsoft.Data.SqlClient",
+            "Microsoft.Data.Sqlite",
+            "System.Data.SQLite",
+            "System.Data.Common.DbConnection",
+            "System.Data.Common.DbCommand",
+            "Npgsql",
+            "MySql.Data",
+            "MySqlConnector",
+            "Dapper",
+            "StackExchange.Redis",
+            "MongoDB.Driver",
+        ),
+        env=(
+            "System.Environment.GetEnvironmentVariable",
+            "System.Environment.GetEnvironmentVariables",
+            "System.Environment.SetEnvironmentVariable",
+            "System.Environment.ExpandEnvironmentVariables",
+        ),
+        none=(
+            "System.Net.Http.HttpRequestMessage",
+            "System.Net.Http.HttpResponseMessage",
+            "System.IO.Path",
+        ),
+    )
+)
+
+RUST = Rules(
+    _table(
+        network=(
+            "reqwest",
+            "hyper",
+            "ureq",
+            "surf",
+            "tonic",
+            "std::net::TcpStream",
+            "std::net::TcpListener",
+            "std::net::UdpSocket",
+            "tokio::net",
+        ),
+        process=("std::process::Command::new", "tokio::process::Command::new"),
+        file=("std::fs", "tokio::fs", "tempfile"),
+        database=(
+            "sqlx",
+            "diesel",
+            "rusqlite",
+            "postgres",
+            "tokio_postgres",
+            "mysql",
+            "redis",
+            "mongodb",
+            "sea_orm",
+        ),
+        env=(
+            "std::env::var",
+            "std::env::var_os",
+            "std::env::vars",
+            "std::env::vars_os",
+            "std::env::set_var",
+            "std::env::remove_var",
+            "dotenvy",
+            "dotenv",
+        ),
+        none=("std::process::Command", "std::process::exit", "std::env::args"),
+    ),
+    sep="::",
+)
+
+_STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
+
+
+def first_string(source: str) -> str:
+    """Contents of the first `"..."` literal in a piece of source (also `@"..."`, `r"..."`)."""
+    match = _STRING.search(source)
+    if match is None:
         return ""
-    if qualified.rsplit(".", 1)[-1].endswith(_EXCEPTION_SUFFIXES):
-        return ""  # requests.HTTPError(...) builds an exception, it does not connect
-    if qualified.startswith(_PROCESS_STARTS):
-        return PROCESS
-    parts = qualified.split(".")
-    for cut in range(len(parts), 0, -1):
-        found = _PREFIXES.get(".".join(parts[:cut]))
-        if found:
-            return found
-    return ""
+    return match.group(1).replace('\\"', '"').replace("\\\\", "\\")
 
 
 def program_name(literal: str) -> str:
@@ -244,18 +484,20 @@ def program_name(literal: str) -> str:
     return name[:-4] if lower.endswith(".exe") else name
 
 
-def classify(qualified: str, call: CallSite) -> tuple[str, str] | None:
+def classify(qualified: str, call: CallSite, rules: Rules = PYTHON) -> tuple[str, str] | None:
     """(category, detail) for a call, or None if it stays inside the program.
 
     `qualified` is the call's fully qualified external name, or "" when it is unknown.
     """
     if not qualified:
-        if call.receiver in (ReceiverKind.CHAIN, ReceiverKind.DOTTED) and (
-            call.method in _PATH_METHODS
+        if (
+            rules is PYTHON
+            and call.receiver in (ReceiverKind.CHAIN, ReceiverKind.DOTTED)
+            and call.method in _PATH_METHODS
         ):
             return FILE, f".{call.method}()"
         return None
-    category = _category(qualified)
+    category = rules.category(qualified)
     if not category:
         return None
     if category in (PROCESS, SHELL):
@@ -267,4 +509,6 @@ def classify(qualified: str, call: CallSite) -> tuple[str, str] | None:
         return category, program or qualified
     if category == ENV and call.literal:
         return ENV, f"${call.literal}"
+    if rules.sep == "." and qualified.endswith(".new"):
+        return category, f"new {qualified.removesuffix('.new')}"
     return category, qualified

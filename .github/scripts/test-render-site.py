@@ -42,6 +42,24 @@ assert (
 
 assert rs.inline("**Bold** `a<b`") == "<strong>Bold</strong> <code>a&lt;b</code>"
 
+readme = (
+    "x\n<!-- known-issues:start -->\n- **A.** one\n  more `x`\n- two\n<!-- known-issues:end -->\n"
+)
+assert (
+    rs.known_issues_html(readme)
+    == "<ul><li><strong>A.</strong> one more <code>x</code></li><li>two</li></ul>"
+)
+assert (
+    rs.known_issues_html("<!-- known-issues:start --><!-- known-issues:end -->")
+    == "<p>No known issues.</p>"
+)
+try:
+    rs.known_issues_html("no block")
+except ValueError:
+    pass
+else:
+    raise AssertionError("a README without the block must fail")
+
 rels = [{"v": "1.2.0", "date": "d", "sec": {"Added": ["Curated"]}}]
 released = [
     {"v": "1.2.1", "date": "d", "subjects": ["ci: x"]},

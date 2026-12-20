@@ -3,12 +3,14 @@
 
 usage: render-site.py <version> <site-dir> <whats-new.md> [max-releases] [--repo OWNER/NAME]
        [--release-published-at TIMESTAMP --updated-at TIMESTAMP]
-       [--previous-metadata PATH]
+       [--previous-metadata PATH] [--known-issues README.md]
 Runs at deploy time so the page needs no JavaScript.
 
 Every published release gets a What's new entry. A curated section in
 whats-new.md wins; with --repo, any release without one is generated from the
 commit titles between its tag and the previous release (needs the gh CLI).
+--known-issues fills {{KNOWN_ISSUES}} from the known-issues block of a README (the one
+inside the release archive, so the site shows what that release says).
 Titles without a Conventional Commits prefix are typed by wording, like
 next-bump.sh: "Add ..." style -> Added, "Fix ..." -> Fixed, the rest stay under the hood.
 """
@@ -244,6 +246,26 @@ def site_metadata(page, release_published_at, updated_at, previous=None):
     return {"content_sha256": digest, "site_updated": candidate_date}, release_date
 
 
+KNOWN_START = "<!-- known-issues:start -->"
+KNOWN_END = "<!-- known-issues:end -->"
+
+
+def known_issues_html(readme):
+    """The known-issues bullets of a README (between the markers) as an HTML list."""
+    start, end = readme.find(KNOWN_START), readme.find(KNOWN_END)
+    if start < 0 or end < start:
+        raise ValueError("README has no known-issues block")
+    items = []
+    for line in readme[start + len(KNOWN_START) : end].strip().splitlines():
+        if line.startswith("- "):
+            items.append(line[2:].strip())
+        elif line.strip() and items:
+            items[-1] += " " + line.strip()  # wrapped continuation line
+    if not items:
+        return "<p>No known issues.</p>"
+    return "<ul>" + "".join(f"<li>{inline(i)}</li>" for i in items) + "</ul>"
+
+
 def main():
     args = sys.argv[1:]
 
@@ -259,6 +281,7 @@ def main():
     published_at = option("--release-published-at")
     updated_at = option("--updated-at")
     previous_path = option("--previous-metadata")
+    known_path = option("--known-issues")
     version, site, notes = args[0], Path(args[1]), Path(args[2])
     limit = int(args[3]) if len(args) > 3 else 5
     page = site / "index.html"
@@ -267,6 +290,10 @@ def main():
     if repo:
         rels = merge(rels, fetch_releases(repo, limit), version)
     s = s.replace("{{WHATS_NEW}}", render(rels, version, limit))
+    if known_path:
+        s = s.replace(
+            "{{KNOWN_ISSUES}}", known_issues_html(Path(known_path).read_text(encoding="utf-8"))
+        )
     s = s.replace("{{VERSION}}", version)
     if bool(published_at) != bool(updated_at):
         raise ValueError("release publication and update timestamps must be supplied together")

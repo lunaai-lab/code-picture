@@ -119,7 +119,7 @@ class _Extractor:
         prefix = outer or info.package
         type_id = f"{prefix}.{name}" if prefix else name
         qualname = type_id.removeprefix(f"{info.package}.") if info.package else type_id
-        decl = TypeDecl(type_id, name, outer=outer)
+        decl = TypeDecl(type_id, name, outer=outer, package=info.package)
         implicit = {"enum_declaration": "Enum", "record_declaration": "Record"}
         if node.type in implicit:  # java.lang base: values(), ordinal(), equals(), ...
             decl.bases.append(implicit[node.type])

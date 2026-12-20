@@ -43,6 +43,17 @@ tree-sitter==0.27.0 \
     --hash=sha256:ec6d8868381b3839e2f11b18c9ef94c0872b2a56edd39f720c63a6ceeb7c4da9 \
     --hash=sha256:fb258a8ab8d662744efff100c11fe31ee17358636b2ee020cc46246aa90d553e
     # via -r .github/security/requirements-extras.in
+tree-sitter-c-sharp==0.25.0 \
+    --hash=sha256:0c95e53f48788a1357cf31f5c0796c2fe9aa34454971a9431ba1e137c91b0e59 \
+    --hash=sha256:29c700b73b672f06cb88e03b4dea62990a301bf3f7f0daf05cd69b7a5b0418d8 \
+    --hash=sha256:54ed60ae729fa2d8e25165425f5af05461d7406dcb9684c7c14cee124414ffc8 \
+    --hash=sha256:5953bf3a8f39a968a61a387c0df8cf64bbd808ef8d4728d51d860be78a444dc4 \
+    --hash=sha256:59af97c2b490207cfadac0ed828420315bb12ad5b9797aa1c3823bab72b6e4e7 \
+    --hash=sha256:bcb8360e4a1e246ee93cd66402fa437f5d9dce302f53b6ccd5f2d06a383fc0ac \
+    --hash=sha256:c69f5c7edbb2382da8a5671a67a8a0ccc6dfd99c43eae1b6ba540cabcbc5dcd9 \
+    --hash=sha256:cfe1f005aa1a9ffb48e0926a5d4b7b48188f9b0d3711df442db1af600366cf2b \
+    --hash=sha256:efcbb4f871a9b9ef26e73d7bd45adc5d292c288eb5b706175e9bef9fb5a4a33f
+    # via -r .github/security/requirements-extras.in
 tree-sitter-java==0.23.5 \
     --hash=sha256:1ee45e790f8d31d416bc84a09dac2e2c6bc343e89b8a2e1d550513498eedfde7 \
     --hash=sha256:24acd59c4720dedad80d548fe4237e43ef2b7a4e94c8549b0ca6e4c4d7bf6e69 \

@@ -6,7 +6,7 @@ name: CodePicture
 # Docs: https://github.com/lunaai-lab/code-picture#github-action
 on:
   pull_request:
-    paths: ["**.py", "**.java"] # `*.py` would only match the repo root
+    paths: ["**.py", "**.java", "**.cs"] # `*.py` would only match the repo root
 
 # Jobs widen this per job; nothing gets more than it needs.
 permissions: {}
@@ -38,7 +38,7 @@ jobs:
           python-version: "3.13"
       - name: Install codepicture
         # Pin a release tag that has `--format comment` (milestone 3 or later); a commit SHA
-        # is safer still. `[all]` adds the pinned tree-sitter parsers for Java; drop it for
+        # is safer still. `[all]` adds the pinned tree-sitter parsers for Java and C#; drop it for
         # Python-only repos (no dependencies then). pip fetches hatchling to build.
         env:
           CODEPICTURE_REF: v0.0.0 # replace with a real release tag or commit SHA

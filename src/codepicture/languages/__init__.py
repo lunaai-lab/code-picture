@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Protocol
 
+from codepicture.languages.csharp import CSharpLanguage
 from codepicture.languages.java import JavaLanguage
 from codepicture.languages.python import PythonLanguage
 from codepicture.models import CallSite, EdgeKind, ModuleInfo
@@ -65,7 +66,11 @@ class LanguageParser(Protocol):
     ) -> CallResolver: ...
 
 
-LANGUAGES: tuple[LanguageParser, ...] = (PythonLanguage(), JavaLanguage())
+LANGUAGES: tuple[LanguageParser, ...] = (
+    PythonLanguage(),
+    JavaLanguage(),
+    CSharpLanguage(),
+)
 NAMES: tuple[str, ...] = tuple(lang.name for lang in LANGUAGES)
 
 

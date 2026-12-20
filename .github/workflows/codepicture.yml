@@ -4,7 +4,7 @@ name: CodePicture
 # Pilot repos copy examples/workflows/codepicture.yml instead (it installs a release).
 on:
   pull_request:
-    paths: ["**.py", "**.java"] # `*.py` would only match the repo root
+    paths: ["**.py", "**.java", "**.cs"] # `*.py` would only match the repo root
 
 # Jobs widen this per job; nothing gets more than it needs.
 permissions: {}

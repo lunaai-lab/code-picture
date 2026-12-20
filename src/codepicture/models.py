@@ -96,6 +96,7 @@ class TypeDecl:
     id: str  # qualified name, e.g. com.acme.Invoice or com.acme.Invoice.Line
     name: str
     outer: str = ""  # id of the enclosing type, if nested
+    package: str = ""  # package / namespace the type is declared in
     bases: list[str] = field(default_factory=list)  # as written; resolved in the file's scope
     fields: dict[str, str] = field(default_factory=dict)  # field name -> type as written
     methods: dict[str, str] = field(default_factory=dict)  # method name -> symbol id

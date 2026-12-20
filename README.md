@@ -33,8 +33,8 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 > **Status:** milestones 1 to 3 have shipped: the `codepicture` CLI (`diff`, `map`,
 > working-tree view, Mermaid and zoomable HTML, edge labels, `help`), the installer for macOS,
 > Linux and Windows, automatic releases, the `/code-picture` command for Claude Code and
-> GitHub Copilot, the GitHub Action, and Java (milestone 4). C#, Rust and rendered files are
-> planned.
+> GitHub Copilot, the GitHub Action, Java (milestone 4) and C# (milestone 5). Rust and
+> rendered files are planned.
 > Every validated merge to `main` ships a release; milestones below are named by feature,
 > not by version number. Key decisions are recorded in
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
@@ -81,12 +81,13 @@ Copied into every release archive's `README.md` and shown on the
 release. Report bugs in [GitHub issues](https://github.com/lunaai-lab/code-picture/issues).
 
 <!-- known-issues:start -->
-- **Python and Java only.** C# and Rust are planned. SVG, PNG and PDF output are not released
+- **Python, Java and C# only.** Rust is planned. SVG, PNG and PDF output are not released
   yet.
-- **Java needs the `codepicture[java]` extra** (tree-sitter). The installer sets up the core
-  only, so Java files are skipped with a footer hint; install with
-  `pip install "codepicture[java] @ <wheel>"` in an environment of your own for now.
-- **Java resolution is syntax-only.** Calls resolve through imports, base classes and declared
+- **Java and C# need the `codepicture[java]` / `codepicture[csharp]` extras** (tree-sitter).
+  The installer sets up the core only, so those files are skipped with a footer hint; install
+  with `pip install "codepicture[all] @ <wheel>"` in an environment of your own for now.
+- **C# files with preprocessor branches** (`#if`) that don't parse as one tree are skipped.
+- **Java and C# resolution is syntax-only.** Calls resolve through imports, base classes and declared
   types; calls on generic, inferred or chained receivers (`a.b().c()`) become dashed "likely"
   edges or count as unresolved. Overloads share one node, and overriding methods in
   subclasses are not drawn.
@@ -187,7 +188,7 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 - Also in this timeframe: a refactor PR that puts Python behind a language-neutral
   `LanguageParser` interface, with no output change.
 
-### Milestones 4 to 6: Java (shipped), C# and Rust (planned)
+### Milestones 4 to 6: Java and C# (shipped), Rust (planned)
 
 One milestone and one PR per language, in priority order: **Java, C#, Rust**. See [ADR 0005](docs/adr/0005-java-csharp-rust-support.md).
 
@@ -217,6 +218,17 @@ codepicture diff . --head WORKTREE         # .java and .py changes in one pictur
   and chains are "likely" edges when the method name is unique.
 - Default excludes: `**/target/`, `**/build/`, `**/bin/`. Files with syntax errors are
   skipped and named in the footer.
+
+**C# (shipped):** `pip install "codepicture[csharp]"`. Same rules as Java, plus:
+
+- Boxes are files named `<namespace>.<FileName>`; ids are `Acme.Billing.Invoice.Total`.
+  Block and file-scoped namespaces, several per file.
+- `partial` classes are one class across files; each part's methods stay in their file's box.
+- `using` namespaces, `using static` types and `using Alias = ...`; types in parent namespaces;
+  `this.`, `base.` and `: base(...)`; declared types of parameters, locals, fields, properties,
+  `var x = new T()`, `foreach`, `catch` and `out var`; record primary-constructor parameters.
+- Field, property and event initialisers map to their type.
+- Default excludes: `**/bin/`, `**/obj/`, `*.Designer.cs`, `*.g.cs`, `*.g.i.cs`, `*.generated.cs`.
 
 ### Milestone 7: rendered files (planned)
 
@@ -426,8 +438,8 @@ Copy [examples/workflows/codepicture.yml](examples/workflows/codepicture.yml) to
   `codepicture diff --format html` and `--format comment --artifact-url ...`, and uploads both.
   `comment` has `pull-requests: write`, runs no PR code, and only upserts `comment.md` with
   `actions/github-script`. Fork PRs get no comment (their token is read-only).
-- **Trigger:** `pull_request` on every PR that touches Python or Java files, with
-  `paths: ['**.py', '**.java']`. The C# and Rust releases add `**.cs` and `**.rs`.
+- **Trigger:** `pull_request` on every PR that touches Python, Java or C# files, with
+  `paths: ['**.py', '**.java', '**.cs']`. The Rust release adds `**.rs`.
   (`*.py` would only match files at the repo root, because `*` does not match `/`.)
 - **Permissions:** `permissions: {}` at the top; `contents: read` for `picture` and
   `pull-requests: write` for `comment` only. Never `pull_request_target`
@@ -489,7 +501,7 @@ flow gives its merge.
 3. **GitHub Action (shipped):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
 4. **Pilot review (planned):** after 10 to 20 PRs with the Action, decide based on feedback.
 5. **Java (shipped)** through `codepicture[java]`.
-6. **C# (planned)** through `codepicture[csharp]`.
+6. **C# (shipped)** through `codepicture[csharp]`.
 7. **Rust (planned)** through `codepicture[rust]`.
 8. **Rendered files (planned):** SVG, PNG, PDF through `codepicture[render]`.
 9. **Later:** type-aware resolution, per-commit views.

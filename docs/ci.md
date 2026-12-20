@@ -17,9 +17,9 @@ push to main:  test (matrix) | installer (matrix) | lint | security             
 | `lint` | `ruff check`, `ruff format --check`, `mypy` (strict, `src` and `tests`) | Yes |
 | `security` | Workflow guard, red-flag scan, guard tests (see below) | Yes |
 | `security` | bandit, pip-audit, Semgrep (local rules only) | Advisory |
-| `release-dry-run` | Builds wheel + sdist, checks metadata, smoke-installs the wheel, uploads them as an artifact (PRs only) | Yes |
+| `release-dry-run` | Works out the next version, builds wheel + sdist, checks metadata, smoke-installs the wheel and the installer, uploads them as an artifact (PRs only) | Yes |
 | `validate` | The single required check. Fails if any job above failed; on `main` also if one was skipped. | Yes |
-| `release` | Publishes a GitHub Release (main only, after `validate`) | n/a |
+| `release` | Tags and publishes a GitHub Release on every validated merge (main only, after `validate`) | n/a |
 | `pages` | Publishes the project site (`docs/index.html`, `docs/logo.svg`) to GitHub Pages (main only, after `validate` and `release`) | n/a |
 
 Run the same checks locally:
@@ -35,17 +35,41 @@ python3 -I -m unittest discover -s .github/scripts -p 'test_*.py'
 
 ## Releases
 
-`__version__` in `src/codepicture/__init__.py` is the only version source (hatchling reads it).
+Mirrors Prompt-suite: **every merge to `main` that passes `validate` is released.** Nobody
+bumps a version by hand.
 
-| `__version__` on main | Result |
+1. The `plan` job finds the last `vX.Y.Z` tag and reads one line per commit since then (a
+   merge commit contributes its PR title, plus any `BREAKING CHANGE:` footer).
+2. `.github/scripts/next-bump.sh` types each line; the highest wins:
+
+   | Commit or PR title | Bump |
+   |---|---|
+   | `feat!:`, `type(scope)!:`, or a `BREAKING CHANGE:` footer | major |
+   | `feat:`, or no prefix and starts with Add, Implement, Introduce, Support, Enable, Create, New, Allow, Expose, Show, Let, Provide | minor |
+   | any other `type:` (`fix:`, `docs:`, `ci:`, ...) or other wording | patch |
+
+   Breaking changes are never guessed from wording. While the version is `0.x`, a major
+   bump still goes to `1.0.0`, so use `!` only when you mean it.
+3. On `main` the job creates the tag `vX.Y.Z` on the validated commit right away. If GitHub
+   has reserved that name (a deleted immutable release), it takes the next patch.
+4. The `release` job stamps the version into `src/codepicture/__init__.py` **in the build
+   tree only**, builds the wheel and sdist, and publishes the GitHub Release with the wheel,
+   sdist, `install.py`/`install.sh`/`install.ps1` and `SHA256SUMS`, plus a build-provenance
+   attestation. If publishing fails, the unused tag is deleted so a re-run can retry.
+
+On pull requests, `release-dry-run` runs the same plan and build without tagging and keeps
+the assets as a workflow artifact, so the PR shows which version its merge would release.
+
+| You want | Do this |
 |---|---|
-| `X.Y.Z.devN` | No release (development) |
-| `X.Y.Z`, no `vX.Y.Z` tag yet | Tag `vX.Y.Z` on the merge commit, GitHub Release with the wheel, sdist, `install.py`/`install.sh`/`install.ps1` and `SHA256SUMS`, build-provenance attestation |
-| `X.Y.Z`, already tagged | Nothing to release |
+| A specific version (say `1.0.0`) | Set `__version__` above the last tag in the PR; it is released as is |
+| No release for a merge | Put `[skip release]` in the merge commit message; the next release includes it |
+| Curated release notes | Add a `## X.Y.Z` section to `CHANGELOG.md` for the version the dry run shows |
 
-A release PR bumps `__version__` and adds a `## X.Y.Z` section to `CHANGELOG.md` (the plan
-job fails without it). Add `[skip release]` to a merge commit message to hold a release.
-There is no PyPI publishing: v0 is for Luna.AI Lab internal repos.
+`__version__` on `main` can lag the latest tag; the tag is the source of truth. Release
+notes are the matching `CHANGELOG.md` section (if any), install instructions, and the
+commit list since the previous tag. There is no PyPI publishing: v0 is for Luna.AI Lab
+internal repos.
 
 ## Security guards
 

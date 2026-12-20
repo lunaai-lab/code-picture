@@ -3,8 +3,9 @@ name: CI
 # One pipeline for pull requests and main (modelled on Prompt-suite):
 #   test / lint / security / release-dry-run -> validate -> release -> pages (site)
 # `validate` is the single required status check for main (see .github/rulesets/main.json).
-# On push to main every job must run and pass; only then does `release` run. It publishes
-# only when src/codepicture/__init__.py carries an X.Y.Z version that has no tag yet.
+# On push to main every job must run and pass; only then does `release` publish. Every
+# validated merge is released, with the version worked out from the commit titles
+# (see release.yml and .github/scripts/next-bump.sh), as in Prompt-suite.
 on:
   pull_request:
   push:
@@ -180,6 +181,7 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       publish: true
+      fallback-bump: patch # no Conventional Commits: +1 on the last digit of X.Y.Z
 
   # Publish the project site (docs/index.html + logo.svg) after validated main changes.
   # Also runs on a manual CI run of main. Needs Settings > Pages > Source = "GitHub Actions".

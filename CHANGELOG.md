@@ -1,9 +1,17 @@
 # Changelog
 
-Release notes for each version. The release workflow copies the section whose heading
-matches the released version (`## X.Y.Z` or `## [X.Y.Z]`) into the GitHub Release.
+Versions follow [Semantic Versioning](https://semver.org/). Releases are tagged `v<version>`.
+Every merge to `main` that passes validation is released automatically; the version comes
+from the commit titles since the last tag (see `docs/ci.md`). Add user-visible changes under
+`## Unreleased`. Each GitHub Release lists its commits, plus this file's `## X.Y.Z` section
+when one exists for that version.
 
 ## Unreleased
+
+- Releases: every validated merge to `main` now ships a GitHub Release, as in Prompt-suite.
+  The version is worked out from the commit titles since the last tag (`feat!:` or
+  `BREAKING CHANGE:` major, `feat:` or an "Add ..." title minor, anything else patch);
+  `__version__` no longer needs a manual bump.
 
 - Installer for macOS, Linux and Windows: `install.py` (with `install.sh` and `install.ps1`
   wrappers) installs the latest release into a private venv with a `codepicture` launcher,

@@ -83,10 +83,10 @@ analyse can never shadow the package or the standard library with its own files 
 - The `.cmd` launcher passes arguments through `cmd.exe`, which expands `%VAR%` in them.
   Normal `codepicture` arguments are unaffected.
 
-## Later: the `/code-picture` command (v0.2)
+## Later: the `/code-picture` command (milestone 2)
 
-`install.json` records `components` (`["cli"]` today). v0.2 can add a component for the
-Claude Code / Copilot command, installed and removed by the same script, which calls the
+`install.json` records `components` (`["cli"]` today). The `/code-picture` milestone can add
+a component for the Claude Code / Copilot command, installed and removed by the same script, which calls the
 recorded venv's Python the way the launcher does.
 
 ## Tests

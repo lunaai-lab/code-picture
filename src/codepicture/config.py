@@ -31,6 +31,7 @@ class Config:
     base: str = ""
     untracked: bool = True
     edge_labels: bool = True
+    external: bool = True
     languages: tuple[str, ...] = ()
     exclude_defaults: bool = True
     formats_from_cli: bool = field(default=False, compare=False)
@@ -129,6 +130,7 @@ def config_from_mapping(section: dict[str, Any]) -> Config:
         "base",
         "untracked",
         "edge_labels",
+        "external",
         "languages",
         "exclude_defaults",
     }
@@ -147,7 +149,7 @@ def config_from_mapping(section: dict[str, Any]) -> Config:
     for key in ("style", "base"):
         if key in section:
             values[key] = _expect_str(key, section[key])
-    for key in ("untracked", "edge_labels", "exclude_defaults"):
+    for key in ("untracked", "edge_labels", "external", "exclude_defaults"):
         if key in section:
             if not isinstance(section[key], bool):
                 raise ConfigError(f"[tool.codepicture] {key} must be true or false")

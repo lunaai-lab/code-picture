@@ -19,7 +19,7 @@ from codepicture.languages.csharp import CSharpLanguage
 from codepicture.languages.java import JavaLanguage
 from codepicture.languages.python import PythonLanguage
 from codepicture.languages.rust import RustLanguage
-from codepicture.models import CallSite, EdgeKind, ModuleInfo
+from codepicture.models import CallSite, EdgeKind, ExternalUse, ModuleInfo
 
 
 class Outcome(Protocol):
@@ -44,6 +44,10 @@ class CallResolver(Protocol):
 
     def module_of(self, dotted: str) -> str:
         """The repo module an import name points into, or "" if none."""
+        ...
+
+    def external_use(self, info: ModuleInfo, call: CallSite) -> ExternalUse | None:
+        """Network, process, shell, file, database or env access by this call (ADR 0007)."""
         ...
 
 

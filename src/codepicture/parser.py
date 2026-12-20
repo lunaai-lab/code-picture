@@ -349,6 +349,10 @@ class _Extractor:
         for node in ast.walk(root):
             if isinstance(node, ast.Call):
                 self.info.calls.append(_call_site(node, caller, first_param))
+            elif isinstance(node, ast.Subscript):
+                site = _env_read(node, caller)
+                if site is not None:
+                    self.info.env_reads.append(site)
 
 
 def _short(text: str, limit: int = 80) -> str:
@@ -364,8 +368,44 @@ def _call_args(node: ast.Call) -> str:
     return _short(", ".join(parts))
 
 
+def _first_literal(node: ast.Call) -> str:
+    """The first positional argument if it is a string, or the first string of a list/tuple."""
+    first: ast.expr | None = node.args[0] if node.args else None
+    if first is None:
+        first = next((kw.value for kw in node.keywords if kw.arg == "args"), None)
+    if isinstance(first, (ast.List, ast.Tuple)) and first.elts:
+        first = first.elts[0]
+    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+        return _short(first.value)
+    return ""
+
+
+def _shell_true(node: ast.Call) -> bool:
+    return any(
+        kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+        for kw in node.keywords
+    )
+
+
 def _call_site(node: ast.Call, caller: str, first_param: str | None) -> CallSite:
-    return replace(_call_target(node, caller, first_param), args=_call_args(node))
+    return replace(
+        _call_target(node, caller, first_param),
+        args=_call_args(node),
+        literal=_first_literal(node),
+        shell=_shell_true(node),
+    )
+
+
+def _env_read(node: ast.Subscript, caller: str) -> CallSite | None:
+    """`os.environ["KEY"]` or `environ["KEY"]` as a pseudo call site, else None."""
+    name = _dotted(node.value)
+    if name is None or name.rsplit(".", 1)[-1] != "environ":
+        return None
+    key = node.slice
+    literal = key.value if isinstance(key, ast.Constant) and isinstance(key.value, str) else ""
+    parts = tuple(name.split("."))
+    receiver = ReceiverKind.BARE if len(parts) == 1 else ReceiverKind.DOTTED
+    return CallSite(caller, receiver, parts, node.lineno, name, literal=_short(literal))
 
 
 def _call_target(node: ast.Call, caller: str, first_param: str | None) -> CallSite:

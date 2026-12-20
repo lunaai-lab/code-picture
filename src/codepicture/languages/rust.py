@@ -26,6 +26,7 @@ from codepicture.models import (
     MODULE_LEVEL_NAME,
     CallSite,
     EdgeKind,
+    ExternalUse,
     ImportBinding,
     ModuleInfo,
     ReceiverKind,
@@ -409,6 +410,10 @@ class _TypeInfo:
 
 class RustResolver:
     """Rust paths, `use` trees, `impl` blocks and traits (ADR 0005, Decision 4)."""
+
+    def external_use(self, info: ModuleInfo, call: CallSite) -> ExternalUse | None:
+        """External-interaction detection (ADR 0007) is Python-only for now."""
+        return None
 
     def __init__(self, modules: dict[str, ModuleInfo], denylist: frozenset[str]) -> None:
         self.modules = modules

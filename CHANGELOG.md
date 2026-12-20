@@ -8,6 +8,12 @@ when one exists for that version.
 
 ## Unreleased
 
+- External interactions are highlighted: functions that call the network, run an external
+  tool, run a shell or script, touch files, a database or environment variables get a
+  category icon (🌐 ⚙️ 💻 📄 🗄️ 🔑), and each category gets one coloured node with
+  coloured arrows labelled by what is called (`git`, `requests.get`, `$HOME`). The HTML
+  adds a legend entry per category and an External interactions table with `file:line`.
+  On by default; `--no-external` or `external = false` turns it off. See ADR 0007.
 - Rust support through the optional `codepicture[rust]` extra (tree-sitter-rust 0.24.2):
   module paths from files (`mod.rs`, `lib.rs`, `main.rs`, workspace crates) and inline `mod`,
   `use` trees with aliases and globs, `crate::`/`self::`/`super::`, `impl` blocks, `Self::`,

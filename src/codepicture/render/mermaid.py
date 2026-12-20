@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from codepicture.models import ChangeStatus, EdgeKind, View, ViewEdge
+from codepicture.external import CATEGORIES
+from codepicture.models import ChangeStatus, EdgeKind, View, ViewEdge, ViewNode
 
 CLASS_DEFS = {
     "added": "fill:#d9f7be,stroke:#389e0d,color:#135200",
@@ -10,6 +11,8 @@ CLASS_DEFS = {
     "deleted": "fill:#ffccc7,stroke:#cf1322,color:#820014,stroke-dasharray:4 3",
     "collapsed": "fill:#f0f0f0,stroke:#8c8c8c,color:#262626,stroke-dasharray:2 2",
 }
+EXTERNAL_CLASS_DEFS = {f"ext_{name}": style.class_def for name, style in CATEGORIES.items()}
+_MAX_DETAILS = 3
 _ARROWS = {
     EdgeKind.SOLID: "-->",
     EdgeKind.LIKELY: "-. likely .->",
@@ -49,6 +52,46 @@ def _edge(source: str, target: str, edge: ViewEdge, labels: bool) -> str:
     return f"  {source} {_ARROWS[edge.kind]} {target}"
 
 
+def node_text(node: ViewNode) -> str:
+    """The node label with its external-interaction icons in front."""
+    icons = " ".join(CATEGORIES[category].icon for category in node.categories)
+    return f"{icons} {node.label}" if icons else node.label
+
+
+def _details_label(details: tuple[str, ...]) -> str:
+    shown = [escape_label(_clip(detail)) for detail in details[:_MAX_DETAILS]]
+    if len(details) > _MAX_DETAILS:
+        shown.append(f"+{len(details) - _MAX_DETAILS} more")
+    return "<br>".join(shown)
+
+
+def _external_lines(view: View, ids: dict[str, str], labels: bool) -> tuple[list[str], list[str]]:
+    """Category nodes (one subgraph) and the links into them, plus their linkStyle lines."""
+    used = [name for name in CATEGORIES if any(name in n.categories for n in view.nodes)]
+    if not used:
+        return [], []
+    lines = ['  subgraph ext["External interactions"]']
+    for name in used:
+        style = CATEGORIES[name]
+        lines.append(f'    x_{name}{{{{"{style.icon} {style.title}"}}}}:::ext_{name}')
+    lines.append("  end")
+    styles: list[str] = []
+    index = len(view.edges)
+    by_category: dict[str, list[int]] = {}
+    for node in view.nodes:
+        for category, details in node.external:
+            text = _details_label(details) if labels else ""
+            arrow = f'==>|"{text}"|' if text else "==>"
+            lines.append(f"  {ids[node.id]} {arrow} x_{category}")
+            by_category.setdefault(category, []).append(index)
+            index += 1
+    for name in used:
+        stroke = CATEGORIES[name].stroke
+        links = ",".join(str(i) for i in by_category[name])
+        styles.append(f"  linkStyle {links} stroke:{stroke},stroke-width:2px,color:{stroke}")
+    return lines, styles
+
+
 def render_mermaid(
     view: View, style: str = "clean", *, comments: bool = True, labels: bool = True
 ) -> str:
@@ -66,7 +109,7 @@ def render_mermaid(
     ids = {node.id: f"n{index}" for index, node in enumerate(view.nodes)}
     groups: dict[str, list[str]] = {}
     for node in view.nodes:
-        label = escape_label(node.label)
+        label = escape_label(node_text(node))
         if node.collapsed:
             shape = f'(["{label}"]):::collapsed'
         elif node.status is ChangeStatus.UNCHANGED:
@@ -83,10 +126,14 @@ def render_mermaid(
             lines += [f"  {member}" for member in members]
     for edge in view.edges:
         lines.append(_edge(ids[edge.source], ids[edge.target], edge, labels))
+    external, link_styles = _external_lines(view, ids, labels)
+    lines += external
     used = {node.status.value for node in view.nodes if not node.collapsed}
     if any(node.collapsed for node in view.nodes):
         used.add("collapsed")
-    for name, css in CLASS_DEFS.items():
+    used.update(f"ext_{category}" for node in view.nodes for category in node.categories)
+    for name, css in {**CLASS_DEFS, **EXTERNAL_CLASS_DEFS}.items():
         if name in used:
             lines.append(f"  classDef {name} {css}")
+    lines += link_styles
     return "\n".join(lines) + "\n"

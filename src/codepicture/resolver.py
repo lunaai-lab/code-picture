@@ -17,9 +17,11 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from codepicture.denylist import BUILTIN_NAMES
+from codepicture.external import classify
 from codepicture.models import (
     CallSite,
     EdgeKind,
+    ExternalUse,
     Graph,
     ModuleInfo,
     ReceiverKind,
@@ -258,6 +260,35 @@ class Resolver:
         if receiver is ReceiverKind.CHAIN:
             return self._by_method_name(call.method)
         return Outcome("unresolved", reason=f"dynamic call {call.text}")
+
+    def external_name(self, info: ModuleInfo, call: CallSite) -> str:
+        """Fully qualified name of a call into code outside the repo, or "" if unknown.
+
+        Only names bound by an import (or builtins such as `open`) qualify; local
+        variables, parameters and repo definitions never do.
+        """
+        if call.receiver not in (ReceiverKind.BARE, ReceiverKind.DOTTED) or not call.parts:
+            return ""
+        first = call.parts[0]
+        if first in info.local_names.get(call.caller, set()) or first in info.local_defs.get(
+            call.caller, set()
+        ):
+            return ""
+        binding = info.imports.get(first)
+        if binding is not None:
+            target = ".".join([binding.target, *call.parts[1:]])
+        elif first in info.top_level or first not in BUILTIN_NAMES:
+            return ""
+        else:
+            target = ".".join(call.parts)
+        return target if self.lookup(target).kind is _Kind.EXTERNAL else ""
+
+    def external_use(self, info: ModuleInfo, call: CallSite) -> ExternalUse | None:
+        found = classify(self.external_name(info, call), call)
+        if found is None:
+            return None
+        category, detail = found
+        return ExternalUse(call.caller, category, detail, call.line, call.text)
 
 
 def build_graph(

@@ -13,6 +13,7 @@ from codepicture.models import (
     CallSite,
     Edge,
     EdgeKind,
+    ExternalUse,
     ModuleInfo,
     ReceiverKind,
     Symbol,
@@ -58,6 +59,11 @@ class _ToyResolver:
 
     def module_of(self, dotted: str) -> str:
         return dotted if dotted in self.modules else ""
+
+    def external_use(self, info: ModuleInfo, call: CallSite) -> ExternalUse | None:
+        if call.method != "ext":
+            return None
+        return ExternalUse(call.caller, "network", "ext", call.line, call.text)
 
 
 class _Toy:
@@ -128,6 +134,7 @@ def test_graph_merges_languages_and_applies_their_excludes() -> None:
     assert "lib::b.three" in graph.symbols
     assert not any(sid.startswith("gen") for sid in graph.symbols)
     assert [item.reason for item in graph.unresolved] == ["unknown nope"]
+    assert [(use.caller, use.category) for use in graph.external] == [("lib::a.one", "network")]
     assert graph.skipped == ["lib/bad.toy"]
     assert ("lib::a", "lib::b") in graph.module_imports
     assert toy.denylists == [frozenset({"base", "extra"})]

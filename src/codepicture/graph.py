@@ -69,6 +69,14 @@ def _add_language(
                     _add_edge(graph, call, target, EdgeKind.LIKELY)
             elif outcome.kind == "unresolved":
                 graph.unresolved.append(Unresolved(call, info.path, outcome.reason))
+            if outcome.kind != "edge":
+                use = resolver.external_use(info, call)
+                if use is not None:
+                    graph.external.append(use)
+        for site in info.env_reads:
+            use = resolver.external_use(info, site)
+            if use is not None:
+                graph.external.append(use)
         for imported in info.imported_modules:
             target = resolver.module_of(imported)
             if target and target != info.module:

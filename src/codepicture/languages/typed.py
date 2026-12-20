@@ -20,7 +20,15 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from codepicture.models import CallSite, EdgeKind, ModuleInfo, ReceiverKind, SymbolKind, TypeDecl
+from codepicture.models import (
+    CallSite,
+    EdgeKind,
+    ExternalUse,
+    ModuleInfo,
+    ReceiverKind,
+    SymbolKind,
+    TypeDecl,
+)
 
 _GENERIC = re.compile(r"<.*>")
 _MAX_DEPTH = 20
@@ -86,6 +94,10 @@ class TypedResolver:
             if info is not None:
                 return info.module
         return ""
+
+    def external_use(self, info: ModuleInfo, call: CallSite) -> ExternalUse | None:
+        """External-interaction detection (ADR 0007) is Python-only for now."""
+        return None
 
     def _enclosing(self, type_id: str) -> list[str]:
         chain: list[str] = []

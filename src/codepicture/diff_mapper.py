@@ -124,6 +124,7 @@ def build_diff_graph(
     )
     for sid in deleted:
         merged.symbols[sid] = base.symbols[sid]
+    merged.external = list(head.external) + [use for use in base.external if use.caller in deleted]
     for edge, count in base.edges.items():
         if (edge.source in deleted or edge.target in deleted) and (
             edge.source in merged.symbols and edge.target in merged.symbols

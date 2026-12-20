@@ -19,7 +19,7 @@ The user's arguments are the text after `/code-picture`. It may be empty.
 Run `codepicture --version`. If the command is not found, tell the user:
 
 > `codepicture` is not installed. Install it from
-> https://github.com/lunaai-lab/code-picture#quick-start, then run `/code-picture` again.
+> https://github.com/lunacloud-ai-dev/code-picture#quick-start, then run `/code-picture` again.
 
 Then stop. Do not install anything yourself.
 

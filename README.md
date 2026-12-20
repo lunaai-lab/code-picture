@@ -1,14 +1,14 @@
 # CodePicture
 
-[![CI](https://github.com/lunaai-lab/code-picture/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lunaai-lab/code-picture/actions/workflows/ci.yml?query=branch%3Amain)
-[![Latest release](https://img.shields.io/endpoint?url=https%3A%2F%2Flunaai-lab.github.io%2Fcode-picture%2Fbadges%2Frelease.json)](https://github.com/lunaai-lab/code-picture/releases/latest)
+[![CI](https://github.com/lunacloud-ai-dev/code-picture/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lunacloud-ai-dev/code-picture/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/endpoint?url=https%3A%2F%2Flunacloud-ai-dev.github.io%2Fcode-picture%2Fbadges%2Frelease.json)](https://github.com/lunacloud-ai-dev/code-picture/releases/latest)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](pyproject.toml)
 
-[Project website](https://lunaai-lab.github.io/code-picture/) ·
-[Latest release](https://github.com/lunaai-lab/code-picture/releases/latest) ·
-[What's new](https://lunaai-lab.github.io/code-picture/#whats-new)
+[Project website](https://lunacloud-ai-dev.github.io/code-picture/) ·
+[Latest release](https://github.com/lunacloud-ai-dev/code-picture/releases/latest) ·
+[What's new](https://lunacloud-ai-dev.github.io/code-picture/#whats-new)
 
 > **A picture is worth a thousand lines of code.**
 
@@ -50,7 +50,7 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 ## Quick start
 
 Download `codepicture-X.Y.Z.zip` (or `.tar.gz`) from the
-[latest release](https://github.com/lunaai-lab/code-picture/releases/latest), unpack it, and
+[latest release](https://github.com/lunacloud-ai-dev/code-picture/releases/latest), unpack it, and
 in the `codepicture-X.Y.Z/` folder run:
 
 ```bash
@@ -81,8 +81,8 @@ callers of deleted code. Exit codes: `0` ok, `1` git error,
 ## Known issues and limitations
 
 Copied into every release archive's `README.md` and shown on the
-[project site](https://lunaai-lab.github.io/code-picture/#known-issues) for the latest
-release. Report bugs in [GitHub issues](https://github.com/lunaai-lab/code-picture/issues).
+[project site](https://lunacloud-ai-dev.github.io/code-picture/#known-issues) for the latest
+release. Report bugs in [GitHub issues](https://github.com/lunacloud-ai-dev/code-picture/issues).
 
 <!-- known-issues:start -->
 - **Python, Java, C# and Rust only.** SVG, PNG and PDF output are not released yet.

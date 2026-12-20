@@ -11,6 +11,10 @@ commit titles are not clear to a user. Technical detail stays in `CHANGELOG.md`.
 
 ## Unreleased
 
+### Changed
+
+- **New home: `lunacloud-ai-dev/code-picture`.** The project moved from `lunaai-lab`. Links, the project site and `install.py --upgrade` now use the new address; old GitHub links still redirect.
+
 ### Added
 
 - **External interactions in Java, C# and Rust.** Network calls, external tools, shell scripts, file I/O, databases and environment variables get the same icons and colours as in Python, for example `new ProcessBuilder("git")`, `File.ReadAllText(..)` or `std::env::var("API_TOKEN")`.

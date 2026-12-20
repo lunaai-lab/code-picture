@@ -3,7 +3,7 @@ name: CodePicture
 # Posts one sticky comment per PR with a call-graph picture of the Python changes and a
 # link to the interactive HTML. Copy to .github/workflows/codepicture.yml, set
 # CODEPICTURE_REF below, and optionally add [tool.codepicture] to pyproject.toml.
-# Docs: https://github.com/lunaai-lab/code-picture#github-action
+# Docs: https://github.com/lunacloud-ai-dev/code-picture#github-action
 on:
   pull_request:
     paths: ["**.py", "**.java", "**.cs", "**.rs"] # `*.py` would only match the repo root
@@ -42,7 +42,7 @@ jobs:
         # Python-only repos (no dependencies then). pip fetches hatchling to build.
         env:
           CODEPICTURE_REF: v0.0.0 # replace with a real release tag or commit SHA
-        run: python -m pip install "codepicture[all] @ git+https://github.com/lunaai-lab/code-picture@${CODEPICTURE_REF}"
+        run: python -m pip install "codepicture[all] @ git+https://github.com/lunacloud-ai-dev/code-picture@${CODEPICTURE_REF}"
       - name: Draw the HTML diagram
         run: codepicture diff . --base "$BASE_SHA" --head "$HEAD_SHA" --format html --out build/codepicture
       - name: Upload the HTML diagram

@@ -67,7 +67,7 @@ from pathlib import Path, PurePath
 
 MIN_PYTHON = (3, 11)
 PACKAGE = "codepicture"
-REPO = "lunaai-lab/code-picture"
+REPO = "lunacloud-ai-dev/code-picture"
 RELEASES = f"https://github.com/{REPO}/releases"
 MANIFEST = "install.json"
 MANIFEST_SCHEMA = 1

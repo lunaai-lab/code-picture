@@ -8,6 +8,10 @@ when one exists for that version.
 
 ## Unreleased
 
+- The repository moved to `lunacloud-ai-dev/code-picture`: README, project site
+  (`https://lunacloud-ai-dev.github.io/code-picture/`), install guide, release-archive README,
+  `/code-picture` skill, example workflow and `install.py` (`--upgrade`/`--version` downloads)
+  now point there.
 - External interactions are highlighted in Java, C# and Rust too, with the same six
   categories, icons and colours as Python: JDK/BCL/std network, process, file, database and
   environment APIs and common libraries (OkHttp, Spring, JDBC, Dapper, Npgsql, `reqwest`,

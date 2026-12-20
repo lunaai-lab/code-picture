@@ -1,0 +1,86 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+`codepicture`: a CLI that turns a Python git diff (or a whole repo) into a call-graph
+diagram (Mermaid + self-contained offline HTML). Pure stdlib, **zero runtime dependencies**,
+Python ≥ 3.11. Code under analysis is only parsed with `ast`, never imported or executed.
+README.md is the product spec (including future releases); ADRs in `docs/adr/` record
+decisions. Read the relevant ADR before changing behavior it covers.
+
+## Commands
+
+```bash
+# Tools (hash-locked, same as CI)
+pip install --require-hashes -r .github/security/requirements-ci.txt -r .github/security/requirements-test.txt
+
+pytest --cov                                    # tests + branch coverage, fail_under = 95
+pytest tests/test_git.py::test_name        # single test (pythonpath=src is set in pyproject)
+ruff check . && ruff format --check .           # lint + format (line length 100)
+mypy                                            # strict, covers src AND tests
+
+# Security guards (blocking in CI)
+python3 -I .github/scripts/check_workflows.py .github/workflows
+python3 -I .github/scripts/redflag_scan.py .
+python3 -I .github/scripts/check_site.py docs
+python3 -I -m unittest discover -s .github/scripts -p 'test_*.py'
+
+# Run the CLI from source
+python -m codepicture diff . --head WORKTREE    # uncommitted work vs default branch
+python -m codepicture map . --format html --out build/map
+```
+
+Exit codes: `0` ok, `1` git error, `2` usage/config error.
+
+## Architecture
+
+Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → select → render**.
+
+- `git.py`: all git access via `subprocess` with arg lists. Reads files from **git objects**
+  (`read_commit`), not checkouts, so base and head are both parsed without touching the
+  working tree. `WORKTREE` is a pseudo-ref for staged + unstaged + untracked files.
+  `default_base` order: config `base`, `origin/HEAD`, `origin/main`, `main`, `origin/master`, `master`.
+- `parser.py`: `ast` → `ModuleInfo` (symbols, imports, call sites, signatures, inferred returns).
+- `resolver.py`: builds a `Graph`. Imports (incl. relative/aliased/star/re-exports),
+  `self`/`cls`/`super()` along repo base classes, `Foo()` → `Foo.__init__`. Unknown-receiver
+  method calls become dashed **"likely"** edges only if the name is unique in the repo and not
+  in `denylist.py` (builtin/stdlib method names). Everything else is counted as unresolved —
+  never guess silently.
+- `diff_mapper.py`: maps diff hunks to symbols (nested → outermost named function, decorators →
+  decorated def, class body → class, module-level → one per-file node). Added/changed come from
+  head, deleted from base (via the merge base), so callers of deleted functions stay visible.
+- `selector.py`: produces a `View`: changed nodes + `depth` hops of callers/callees, capped at
+  `max_nodes` (changed first, then callers, then callees); overflow collapses into module boxes
+  plus an overflow table. `select_map` does the repo map.
+- `render/mermaid.py`, `render/html.py`: render a `View`. HTML inlines the vendored
+  `assets/mermaid.min.js`.
+- `models.py`: shared dataclasses/enums (`Symbol`, `Graph`, `View`, …). `config.py`: reads
+  `[tool.codepicture]` from the **analysed** repo's `pyproject.toml`; CLI flags override it.
+- **Hard constraints** enforced by CI (`.github/scripts/redflag_scan.py`, scope `src/` and
+  `scripts/`): no `eval`/`exec`, `pickle`/`marshal`, `os.system`, `shell=True`, string
+  `subprocess` calls, `ctypes`, base64 blobs, URL hosts outside its `HOST_ALLOWLIST`, credential
+  paths. Exceptions need an `ALLOWLIST` entry with a reason. Also no third-party runtime deps
+  (policy, see below; not checked by the scan). Network access only in explicit opt-in
+  commands: the CLI and its HTML page make none; only the maintainer script
+  `scripts/update_mermaid.py` downloads.
+
+## Constraints that aren't obvious
+
+- **No runtime dependencies.** `dependencies = []` must stay empty; JS ships as package data.
+- **Mermaid bundle is pinned twice**: `MERMAID_SHA256` in `scripts/update_mermaid.py` and in
+  `src/codepicture/render/html.py`. Upgrade only via `scripts/update_mermaid.py` (see its docstring).
+- **Workflows**: every action pinned to a full commit SHA, no `pull_request_target`, top-level
+  `permissions:`, `persist-credentials: false` on every checkout (enforced by `check_workflows.py`).
+- **`docs/` is the GitHub Pages site**: no remote scripts/styles/images, all anchors must resolve,
+  no `{{...}}` placeholders (`check_site.py`).
+- Tests build synthetic git repos via the `repo` fixture in `tests/conftest.py`
+  (`GIT_CEILING_DIRECTORIES` isolates them). CI runs on Ubuntu/macOS/Windows, so keep paths
+  and line endings portable.
+- **Releases**: `__version__` in `src/codepicture/__init__.py` is the only version source.
+  `X.Y.Z.devN` = no release; a plain `X.Y.Z` on main tags and publishes a GitHub Release and
+  requires a matching `## X.Y.Z` section in `CHANGELOG.md`. Add user-visible changes under
+  `## Unreleased`. No PyPI. Details: `docs/ci.md`.
+- README documents some not-yet-built features (e.g. `install-skill` / `/code-picture` skill is
+  v0.2, `--format comment` v0.3, SVG/PNG/PDF v0.4). Check `cli.py` before assuming a flag exists.

@@ -15,7 +15,8 @@ dependencies = []
 # Optional language parsers (ADR 0005). Pins match .github/security/requirements-extras.in.
 [project.optional-dependencies]
 java = ["tree-sitter==0.27.0", "tree-sitter-java==0.23.5"]
-all = ["tree-sitter==0.27.0", "tree-sitter-java==0.23.5"]
+csharp = ["tree-sitter==0.27.0", "tree-sitter-c-sharp==0.25.0"]
+all = ["tree-sitter==0.27.0", "tree-sitter-java==0.23.5", "tree-sitter-c-sharp==0.25.0"]
 
 [project.scripts]
 codepicture = "codepicture.cli:main"
@@ -44,7 +45,7 @@ mypy_path = "src"
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["tree_sitter", "tree_sitter_java"]
+module = ["tree_sitter", "tree_sitter_java", "tree_sitter_c_sharp"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -32,17 +32,18 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 
 > **Status:** milestones 1 to 6 are released: the `codepicture` CLI (`diff`, `map`,
 > working-tree view, Mermaid and zoomable HTML, edge labels, `help`), the installer for macOS,
-> Linux and Windows, automatic releases, the `/code-picture` command for Claude Code and
-> GitHub Copilot, the GitHub Action, Java (milestone 4), C# (milestone 5) and Rust
-> (milestone 6). Rendered files are planned.
+> Linux and Windows, automatic releases, the `/code-picture` command for Claude Code, GitHub
+> Copilot, Gemini CLI and Google Antigravity, the GitHub Action, Java (milestone 4), C#
+> (milestone 5) and Rust (milestone 6). Rendered files are planned.
 > Every validated merge to `main` ships a release; milestones below are named by feature,
 > not by version number. Key decisions are recorded in
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
 > [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md),
-> [docs/adr/0003-local-worktree-and-claude-code-command.md](docs/adr/0003-local-worktree-and-claude-code-command.md) and
+> [docs/adr/0003-local-worktree-and-claude-code-command.md](docs/adr/0003-local-worktree-and-claude-code-command.md),
 > [docs/adr/0004-edge-labels.md](docs/adr/0004-edge-labels.md),
-> [docs/adr/0006-code-picture-for-claude-and-copilot.md](docs/adr/0006-code-picture-for-claude-and-copilot.md) and
-> [docs/adr/0007-external-interactions.md](docs/adr/0007-external-interactions.md),
+> [docs/adr/0006-code-picture-for-claude-and-copilot.md](docs/adr/0006-code-picture-for-claude-and-copilot.md),
+> [docs/adr/0007-external-interactions.md](docs/adr/0007-external-interactions.md) and
+> [docs/adr/0008-code-picture-for-gemini-and-antigravity.md](docs/adr/0008-code-picture-for-gemini-and-antigravity.md),
 > and the build blueprint lives in
 > [docs/plan/v0.1-implementation-plan.md](docs/plan/v0.1-implementation-plan.md).
 
@@ -58,7 +59,7 @@ codepicture diff . --head WORKTREE --open          # your uncommitted work, in t
 codepicture diff . --base main --head HEAD         # Mermaid on stdout
 codepicture diff . --out build/picture             # diff.mmd + diff.html (config formats)
 codepicture map . --format html --out build/map    # module map
-codepicture install-skill                          # adds /code-picture to Claude Code and Copilot
+codepicture install-skill                          # adds /code-picture to Claude, Copilot, Gemini, Antigravity
 codepicture help                                   # version, commands and their usage
 ```
 
@@ -144,7 +145,7 @@ PRs are out of scope until the internal pilot succeeds.
 | Reviewer | Understand a PR quickly | PR overlay diagram in a PR comment |
 | Approver / lead | Judge risk before merging | Impacted callers, plus an unresolved-call count |
 | New contributor | Learn the layout | Repo map (byproduct of the same graph) |
-| Developer (with or without an AI agent) | See what they are changing right now, before committing | `/code-picture` in Claude Code or GitHub Copilot, including uncommitted changes |
+| Developer (with or without an AI agent) | See what they are changing right now, before committing | `/code-picture` in Claude Code, GitHub Copilot, Gemini CLI or Antigravity, including uncommitted changes |
 
 ## Success criteria
 
@@ -183,13 +184,15 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 9. **Automatic releases:** every validated merge to `main` ships a GitHub Release
    ([docs/ci.md](docs/ci.md)).
 
-### Milestone 2: `/code-picture` command for Claude Code and GitHub Copilot
+### Milestone 2: `/code-picture` command for Claude Code, Copilot, Gemini CLI and Antigravity (shipped)
 
 - One thin agent skill, `/code-picture [flags]`, that runs the CLI on the working tree,
   shows the Mermaid and a short summary in chat, and writes (or `--open`s) the HTML.
-- Works in Claude Code, GitHub Copilot CLI and VS Code Copilot Chat from the same `SKILL.md`
-  ([ADR 0006](docs/adr/0006-code-picture-for-claude-and-copilot.md)).
-- `codepicture install-skill` installs it for one or both.
+- Works in Claude Code, GitHub Copilot CLI, VS Code Copilot Chat, Gemini CLI and Google
+  Antigravity from the same `SKILL.md`
+  ([ADR 0006](docs/adr/0006-code-picture-for-claude-and-copilot.md),
+  [ADR 0008](docs/adr/0008-code-picture-for-gemini-and-antigravity.md)).
+- `codepicture install-skill` installs it for one or all.
 
 ### Milestone 3: GitHub Action
 
@@ -404,7 +407,7 @@ codepicture diff PATH --base main --head HEAD   # PR overlay between two refs
 codepicture diff PATH --head WORKTREE           # committed + uncommitted work vs default branch
 codepicture diff PATH --base HEAD --head WORKTREE   # only uncommitted changes
 codepicture map  PATH                           # repo map
-codepicture install-skill [--agent claude|copilot|all] [--scope user|project]  # install /code-picture
+codepicture install-skill [--agent claude|copilot|gemini|antigravity|all] [--scope user|project]  # install /code-picture
 codepicture help [COMMAND]                      # version, commands, usage; or one command's options
 codepicture --version
 
@@ -429,7 +432,7 @@ branches come first because a local `main` is often behind. `--format comment` i
 short description, and each command's usage. `codepicture help diff` (same as `diff -h`) lists
 every option of one command.
 
-### `/code-picture` command (Claude Code and GitHub Copilot)
+### `/code-picture` command (Claude Code, Copilot, Gemini CLI and Antigravity)
 
 ```text
 /code-picture                       # working tree vs default branch
@@ -440,26 +443,37 @@ every option of one command.
 
 One [agent skill](https://agentskills.io/specification) that works in
 [Claude Code](https://code.claude.com/docs/en/skills),
-[GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)
-and [VS Code Copilot Chat](https://code.visualstudio.com/docs/agent-customization/agent-skills).
-Install it with `codepicture install-skill`:
+[GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills),
+[VS Code Copilot Chat](https://code.visualstudio.com/docs/agent-customization/agent-skills),
+[Gemini CLI](https://geminicli.com/docs/cli/skills/) and
+[Google Antigravity](https://antigravity.google/docs/skills/) (App, CLI, IDE, IDE extensions and
+Remote Agents). Install it with `codepicture install-skill`:
 
 | Command | Installs to |
 |---------|-------------|
-| `codepicture install-skill` | `~/.claude/skills/` and `~/.copilot/skills/` (every repo) |
+| `codepicture install-skill` | `~/.claude/skills/`, `~/.copilot/skills/`, `~/.gemini/skills/` and `~/.gemini/config/skills/` (every repo) |
 | `codepicture install-skill --agent claude` | `~/.claude/skills/` |
 | `codepicture install-skill --agent copilot` | `~/.copilot/skills/` |
-| `codepicture install-skill --scope project` | `<repo>/.claude/skills/`, shared with the team; Copilot reads it too |
+| `codepicture install-skill --agent gemini` | `~/.gemini/skills/` |
+| `codepicture install-skill --agent antigravity` | `~/.gemini/config/skills/` |
+| `codepicture install-skill --scope project` | `<repo>/.claude/skills/` (Claude Code and Copilot) and `<repo>/.agents/skills/` (Antigravity and Gemini CLI) |
+
+Pass `--agent copilot --scope project` to write `<repo>/.github/skills/`, or
+`--agent gemini --scope project` to write `<repo>/.gemini/skills/` explicitly.
 
 It passes its arguments to `codepicture diff . --head WORKTREE`, writes output to a temp
 folder (never into the repo), then shows the Mermaid diagram, a short summary (what changed,
 which callers it affects, and any unchanged code that still calls something deleted), and the
 HTML path. `install-skill` refuses to overwrite a skill file that differs from the installed
-version's copy (for example after an upgrade or a local edit) unless you pass `--force`. It only runs `codepicture`, and only when the user types the command. Claude Code runs it
-without asking; Copilot asks before each run unless you allow it, for example
-`copilot --allow-tool='shell(codepicture:*)'`. See
-[ADR 0003](docs/adr/0003-local-worktree-and-claude-code-command.md) and
-[ADR 0006](docs/adr/0006-code-picture-for-claude-and-copilot.md).
+version's copy (for example after an upgrade or a local edit) unless you pass `--force`. It
+only runs `codepicture`, and only when the user types the command. Claude Code runs it without
+asking; Copilot asks before each run unless you allow it, for example
+`copilot --allow-tool='shell(codepicture:*)'`; Antigravity asks unless you add
+`command(codepicture)` in `/permissions`; Gemini CLI asks unless you pick "Allow always" or add
+a policy engine rule. See
+[ADR 0003](docs/adr/0003-local-worktree-and-claude-code-command.md),
+[ADR 0006](docs/adr/0006-code-picture-for-claude-and-copilot.md) and
+[ADR 0008](docs/adr/0008-code-picture-for-gemini-and-antigravity.md).
 
 ### Configuration
 
@@ -549,12 +563,19 @@ Copy [examples/workflows/codepicture.yml](examples/workflows/codepicture.yml) to
 
 ## Roadmap
 
-What is not in a release yet. Released milestones (CLI, `/code-picture`, GitHub Action, Java,
-C# and Rust) are described under [Scope](#scope); each ships in whatever version the
-automatic release flow gives its merge.
+Milestones are named by feature; each ships in whatever version the automatic release
+flow gives its merge.
 
-- **Rendered files (planned, milestone 7):** SVG, PNG, PDF through `codepicture[render]`.
-- **Later:** type-aware resolution, per-commit views.
+1. **CLI (shipped, v0.1.0 to v0.2.1):** `diff` and `map` CLI, working-tree view, Mermaid and
+   zoomable HTML, `clean` and `sketch`, edge labels, `help`, installer, automatic releases.
+2. **`/code-picture` command (shipped):** for Claude Code, GitHub Copilot, Gemini CLI and Google Antigravity, and `install-skill`.
+3. **GitHub Action (shipped):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
+4. **Pilot review (planned):** after 10 to 20 PRs with the Action, decide based on feedback.
+5. **Java (shipped)** through `codepicture[java]`.
+6. **C# (shipped)** through `codepicture[csharp]`.
+7. **Rust (shipped)** through `codepicture[rust]`.
+8. **Rendered files (planned):** SVG, PNG, PDF through `codepicture[render]`.
+9. **Later:** type-aware resolution, per-commit views.
 
 ## Development
 

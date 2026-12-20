@@ -172,23 +172,30 @@ def build_parser() -> argparse.ArgumentParser:
     install = _new_parser(
         commands,
         "install-skill",
-        "install the /code-picture command for Claude Code and GitHub Copilot",
+        "install the /code-picture command for Claude Code, Copilot, Gemini CLI and Antigravity",
         (
-            "Copy the /code-picture agent skill to ~/.claude/skills and ~/.copilot/skills "
-            "(--scope user), or into the repository (--scope project)."
+            "Copy the /code-picture agent skill to user skill folders (~/.claude/skills, "
+            "~/.copilot/skills, ~/.gemini/skills, ~/.gemini/config/skills) with --scope user, "
+            "or into the repository with --scope project."
         ),
     )
     install.add_argument(
         "path", nargs="?", default=".", help="repository folder for --scope project (default: .)"
     )
     install.add_argument(
-        "--agent", choices=skill.AGENTS, default="all", help="claude, copilot or all (default)"
+        "--agent",
+        choices=skill.AGENTS,
+        default="all",
+        help="claude, copilot, gemini, antigravity or all (default)",
     )
     install.add_argument(
         "--scope",
         choices=skill.SCOPES,
         default="user",
-        help="user: every repo (default); project: this repo's .claude/skills or .github/skills",
+        help=(
+            "user: every repo (default); project: this repo's .claude/skills, "
+            ".github/skills, .gemini/skills or .agents/skills"
+        ),
     )
     install.add_argument("--force", action="store_true", help="replace an edited skill file")
     subparsers = {"diff": diff, "map": map_parser, "install-skill": install}
@@ -270,6 +277,19 @@ def _emit(view: View, config: Config, args: argparse.Namespace) -> int:
     return 0
 
 
+_RELOAD_HINTS = {
+    "copilot": "in Copilot CLI run /skills reload; in VS Code reload the window.",
+    "gemini": "in Gemini CLI run /skills reload (or start a new session).",
+    "antigravity": (
+        "in Antigravity CLI run /skills reload (the App picks it up on the next turn)."
+    ),
+    "all": (
+        "in Copilot CLI, Gemini CLI or Antigravity CLI run /skills reload; "
+        "in VS Code reload the window."
+    ),
+}
+
+
 def _install_skill(args: argparse.Namespace) -> int:
     project_root: Path | None = None
     if args.scope == "project":
@@ -278,9 +298,12 @@ def _install_skill(args: argparse.Namespace) -> int:
     for result in skill.install(paths, force=args.force):
         verb = {"written": "installed", "replaced": "replaced", "unchanged": "up to date"}
         print(f"codepicture: {verb[result.state]}: {result.path}")
-    print("codepicture: type /code-picture in Claude Code or GitHub Copilot.")
-    if args.agent != "claude":
-        print("codepicture: in Copilot CLI run /skills reload; in VS Code reload the window.")
+    print(
+        "codepicture: type /code-picture in Claude Code, GitHub Copilot, Gemini CLI or Antigravity."
+    )
+    hint = _RELOAD_HINTS.get(args.agent)
+    if hint:
+        print(f"codepicture: {hint}")
     return 0
 
 

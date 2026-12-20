@@ -1,4 +1,4 @@
-"""`codepicture install-skill` and the packaged `/code-picture` skill (ADR 0003, ADR 0006)."""
+"""`codepicture install-skill` and the packaged `/code-picture` skill (ADR 0003, 0006, 0008)."""
 
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ def test_packaged_skill_is_portable_agent_skill() -> None:
     assert len(fields["name"]) <= 64
     assert 0 < len(fields["description"]) <= 1024
     assert fields["disable-model-invocation"] == "true"
+    assert "disable-slash-command" not in fields
     assert fields["allowed-tools"] == "Bash(codepicture *)"
     assert "$ARGUMENTS" not in text
     assert "--head WORKTREE" in text
@@ -39,8 +40,10 @@ def test_packaged_skill_is_portable_agent_skill() -> None:
 
 
 def test_dogfood_copy_matches_package() -> None:
-    dogfood = REPO_ROOT / ".claude" / "skills" / "code-picture" / "SKILL.md"
-    assert dogfood.read_text(encoding="utf-8") == skill.skill_text()
+    expected = skill.skill_text()
+    for folder in (".claude", ".agents"):
+        dogfood = REPO_ROOT / folder / "skills" / "code-picture" / "SKILL.md"
+        assert dogfood.read_text(encoding="utf-8") == expected
 
 
 @pytest.mark.parametrize(
@@ -48,10 +51,23 @@ def test_dogfood_copy_matches_package() -> None:
     [
         ("claude", "user", ["home/.claude/skills"]),
         ("copilot", "user", ["home/.copilot/skills"]),
-        ("all", "user", ["home/.claude/skills", "home/.copilot/skills"]),
+        ("gemini", "user", ["home/.gemini/skills"]),
+        ("antigravity", "user", ["home/.gemini/config/skills"]),
+        (
+            "all",
+            "user",
+            [
+                "home/.claude/skills",
+                "home/.copilot/skills",
+                "home/.gemini/skills",
+                "home/.gemini/config/skills",
+            ],
+        ),
         ("claude", "project", ["repo/.claude/skills"]),
         ("copilot", "project", ["repo/.github/skills"]),
-        ("all", "project", ["repo/.claude/skills"]),
+        ("gemini", "project", ["repo/.gemini/skills"]),
+        ("antigravity", "project", ["repo/.agents/skills"]),
+        ("all", "project", ["repo/.claude/skills", "repo/.agents/skills"]),
     ],
 )
 def test_targets(agent: str, scope: str, expected: list[str], tmp_path: Path) -> None:
@@ -105,21 +121,39 @@ def test_install_reports_unreadable_and_unwritable(tmp_path: Path) -> None:
         skill.install([blocker / "code-picture" / "SKILL.md"], force=False)
 
 
-def test_cli_installs_for_both_agents_by_default(
+def test_cli_installs_for_all_agents_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     assert main(["install-skill"]) == 0
     out = capsys.readouterr().out
-    for folder in (".claude", ".copilot"):
-        target = tmp_path / folder / "skills" / "code-picture" / "SKILL.md"
+    for rel in (
+        ".claude/skills",
+        ".copilot/skills",
+        ".gemini/skills",
+        ".gemini/config/skills",
+    ):
+        target = tmp_path / rel / "code-picture" / "SKILL.md"
         assert target.read_text(encoding="utf-8") == skill.skill_text()
         assert f"codepicture: installed: {target}" in out
     assert "/skills reload" in out
+    assert "Copilot CLI" in out
+    assert "Gemini CLI" in out
+    assert "Antigravity CLI" in out
     assert main(["install-skill", "--agent", "claude"]) == 0
     out = capsys.readouterr().out
     assert "codepicture: up to date:" in out
     assert "/skills reload" not in out
+    for agent, label in (
+        ("copilot", "Copilot CLI"),
+        ("gemini", "Gemini CLI"),
+        ("antigravity", "Antigravity CLI"),
+    ):
+        assert main(["install-skill", "--agent", agent]) == 0
+        out = capsys.readouterr().out
+        assert "codepicture: up to date:" in out
+        assert label in out
+        assert "/skills reload" in out
 
 
 def test_cli_refuses_edited_skill(
@@ -142,9 +176,20 @@ def test_cli_project_scope_writes_into_repo_root(
     sub.mkdir()
     assert main(["install-skill", str(sub), "--scope", "project"]) == 0
     assert (repo.root / ".claude" / "skills" / "code-picture" / "SKILL.md").is_file()
+    assert (repo.root / ".agents" / "skills" / "code-picture" / "SKILL.md").is_file()
     assert not (repo.root / ".github").exists()
+    assert not (repo.root / ".gemini").exists()
     assert main(["install-skill", str(repo.root), "--scope", "project", "--agent", "copilot"]) == 0
     assert (repo.root / ".github" / "skills" / "code-picture" / "SKILL.md").is_file()
+    assert main(["install-skill", str(repo.root), "--scope", "project", "--agent", "gemini"]) == 0
+    assert (repo.root / ".gemini" / "skills" / "code-picture" / "SKILL.md").is_file()
+    capsys.readouterr()
+    assert (
+        main(["install-skill", str(repo.root), "--scope", "project", "--agent", "antigravity"]) == 0
+    )
+    out = capsys.readouterr().out
+    expected = repo.root / ".agents" / "skills" / "code-picture" / "SKILL.md"
+    assert f"codepicture: up to date: {expected}" in out
 
 
 def test_cli_project_scope_outside_git_is_git_error(
@@ -158,4 +203,4 @@ def test_help_lists_install_skill(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["help"]) == 0
     assert re.search(r"^ +install-skill +install the /code-picture", capsys.readouterr().out, re.M)
     assert main(["help", "install-skill"]) == 0
-    assert "--agent {claude,copilot,all}" in capsys.readouterr().out
+    assert "--agent {claude,copilot,gemini,antigravity,all}" in capsys.readouterr().out

@@ -2103,38 +2103,38 @@
       <ul class="map" role="list" aria-label="CodePicture milestones">
         <li class="cli">
           <a class="map-link" href="#milestone-cli">
-            <strong>CLI · shipped</strong>
+            <strong>CLI</strong>
             <small>Diff overlay · repo map · edge labels · zoomable HTML</small>
           </a>
         </li>
         <li class="cli">
           <a class="map-link" href="#milestone-command">
-            <strong>/code-picture · shipped</strong>
+            <strong>/code-picture</strong>
             <small>Claude Code and Copilot command</small>
           </a>
         </li>
         <li class="cli">
           <a class="map-link" href="#milestone-action">
-            <strong>GitHub Action · shipped</strong>
+            <strong>GitHub Action</strong>
             <small>Sticky PR comment</small>
           </a>
         </li>
         <li>
           <a class="map-link" href="#milestone-java">
-            <strong>Java, C#, Rust shipped</strong>
+            <strong>Java, C#, Rust</strong>
             <small>tree-sitter extras</small>
           </a>
         </li>
         <li>
           <a class="map-link" href="#milestone-render">
-            <strong>Rendered files</strong>
+            <strong>Rendered files · planned</strong>
             <small>SVG · PNG · PDF</small>
           </a>
         </li>
         <li class="soon">Type-aware calls and per-commit views later.</li>
       </ul>
       <div class="blueprint-foot">
-        <span>CLI, /code-picture, Action, Java, C# and Rust shipped, rendered files planned</span>
+        <span>Rendered files planned, the rest released</span>
         <span>Python first</span>
       </div>
     </figure>
@@ -2158,21 +2158,21 @@
 
   <section id="features" tabindex="-1" class="section">
     <h2 class="section-title">One analysis.<br>Several ways to see it.</h2>
-    <p class="note">Cards marked Shipped are in the current release; Planned cards are on the roadmap below.</p>
+    <p class="note">Everything here is in the current release, except cards marked Planned, which are on the roadmap below.</p>
     <ul class="tool-grid" role="list">
-      <li class="tool-card"><h3>PR diff overlay <span class="tag">Shipped</span></h3><p>Changed, added and deleted functions plus one hop of callers and callees between two refs. Callers of deleted code stay visible.</p><a class="tool-card-link" href="#how-it-works">How it works <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Working-tree view <span class="tag">Shipped</span></h3><p>Committed branch work plus staged, unstaged and new untracked <code>.py</code> files, compared with the default branch.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Repo map <span class="tag">Shipped</span></h3><p>A module-level graph of the whole repository, built from the same analysis.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Mermaid + zoomable HTML <span class="tag">Shipped</span></h3><p>Mermaid that GitHub renders natively, and an offline HTML page with zoom, fit and node search. <code>clean</code> or hand-drawn <code>sketch</code> style.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>External interactions <span class="tag">Shipped</span></h3><p>Network calls, external tools, shell scripts, file I/O, databases and environment variables each get their own icon and colour, with arrows labelled by what is called (<code>git</code>, <code>requests.get</code>, <code>$HOME</code>).</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Edge labels <span class="tag">Shipped</span></h3><p>Each call edge shows the arguments at the call site and the callee’s signature. Untyped return types are inferred and marked <code>~</code>. Turn them off with <code>--no-edge-labels</code> or the HTML toggle.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Install, upgrade, uninstall <span class="tag">Shipped</span></h3><p>One installer for macOS, Linux and Windows that checks <code>SHA256SUMS</code>, keeps a private environment and adds a <code>codepicture</code> command. <code>codepicture help</code> lists every command.</p><a class="tool-card-link" href="#download">Download <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3><code>/code-picture</code> command <span class="tag">Shipped</span></h3><p>In Claude Code or GitHub Copilot, <code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes: what changed, which callers it affects, and callers of deleted code.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>GitHub Action <span class="tag">Shipped</span></h3><p>One sticky PR comment per pull request with the diagram, what it affects, an unresolved-call count, a link to the HTML and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Java <span class="tag">Shipped</span></h3><p>The same diagrams for Java through the optional <code>codepicture[java]</code> extra, built on tree-sitter. Calls resolve through imports, base classes and declared types.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>C# <span class="tag">Shipped</span></h3><p>C# through the optional <code>codepicture[csharp]</code> extra, including <code>partial</code> classes across files and parent-namespace lookups.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Rust <span class="tag">Shipped</span></h3><p>Rust through the optional <code>codepicture[rust]</code> extra: module paths, <code>use</code> trees, <code>impl</code> blocks and traits, with a dashed edge to each impl of a trait call.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">Planned</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>PR diff overlay</h3><p>Changed, added and deleted functions plus one hop of callers and callees between two refs. Callers of deleted code stay visible.</p><a class="tool-card-link" href="#how-it-works">How it works <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Working-tree view</h3><p>Committed branch work plus staged, unstaged and new untracked <code>.py</code> files, compared with the default branch.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Repo map</h3><p>A module-level graph of the whole repository, built from the same analysis.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Mermaid + zoomable HTML</h3><p>Mermaid that GitHub renders natively, and an offline HTML page with zoom, fit and node search. <code>clean</code> or hand-drawn <code>sketch</code> style.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>External interactions</h3><p>Network calls, external tools, shell scripts, file I/O, databases and environment variables each get their own icon and colour, with arrows labelled by what is called (<code>git</code>, <code>requests.get</code>, <code>$HOME</code>).</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Edge labels</h3><p>Each call edge shows the arguments at the call site and the callee’s signature. Untyped return types are inferred and marked <code>~</code>. Turn them off with <code>--no-edge-labels</code> or the HTML toggle.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Install, upgrade, uninstall</h3><p>One installer for macOS, Linux and Windows that checks <code>SHA256SUMS</code>, keeps a private environment and adds a <code>codepicture</code> command. <code>codepicture help</code> lists every command.</p><a class="tool-card-link" href="#download">Download <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3><code>/code-picture</code> command</h3><p>In Claude Code or GitHub Copilot, <code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes: what changed, which callers it affects, and callers of deleted code.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>GitHub Action</h3><p>One sticky PR comment per pull request with the diagram, what it affects, an unresolved-call count, a link to the HTML and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Java</h3><p>The same diagrams for Java through the optional <code>codepicture[java]</code> extra, built on tree-sitter. Calls resolve through imports, base classes and declared types.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>C#</h3><p>C# through the optional <code>codepicture[csharp]</code> extra, including <code>partial</code> classes across files and parent-namespace lookups.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Rust</h3><p>Rust through the optional <code>codepicture[rust]</code> extra: module paths, <code>use</code> trees, <code>impl</code> blocks and traits, with a dashed edge to each impl of a trait call.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag tag-planned">Planned</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
     </ul>
   </section>
 
@@ -2238,35 +2238,35 @@
       <p>Each milestone ships in its own implementation pull request. Every validated merge to <code>main</code> is released, so version numbers come from the release flow, not from this plan. Status as of December 2026.</p>
       <ol class="roadmap" role="list">
         <li id="milestone-cli" class="roadmap-item">
-          <h3>CLI <span class="tag">Shipped</span></h3>
+          <h3>CLI</h3>
           <p><code>codepicture diff</code> and <code>codepicture map</code>, the working-tree view, Mermaid and zoomable HTML output, <code>clean</code> and <code>sketch</code> styles, edge labels, <code>codepicture help</code>, the installer for macOS, Linux and Windows, and a release on every merge to <code>main</code>.</p>
         </li>
         <li id="milestone-command" class="roadmap-item">
-          <h3><code>/code-picture</code> command <span class="tag">Shipped</span></h3>
+          <h3><code>/code-picture</code> command</h3>
           <p>One thin agent skill for Claude Code and GitHub Copilot that runs the CLI on your working tree, installed with <code>codepicture install-skill</code>.</p>
         </li>
         <li id="milestone-action" class="roadmap-item">
-          <h3>GitHub Action <span class="tag">Shipped</span></h3>
+          <h3>GitHub Action</h3>
           <p><code>--format comment</code> and an example workflow that posts one sticky comment per PR. Starts the internal pilot.</p>
         </li>
         <li class="roadmap-item">
-          <h3>Pilot review <span class="tag">Planned</span></h3>
+          <h3>Pilot review <span class="tag tag-planned">Planned</span></h3>
           <p>After 10 to 20 reviewed PRs, review the 👍 / 👎 reactions and “what was missing?” replies, then continue, change course or stop.</p>
         </li>
         <li id="milestone-java" class="roadmap-item">
-          <h3>Java <span class="tag">Shipped</span></h3>
+          <h3>Java</h3>
           <p>Java diagrams through <code>pip install codepicture[java]</code>, parsed with tree-sitter. Calls resolve through imports, base classes and declared types, and the rest are dashed “likely” edges or counted.</p>
         </li>
         <li id="milestone-csharp" class="roadmap-item">
-          <h3>C# <span class="tag">Shipped</span></h3>
+          <h3>C#</h3>
           <p>C# through <code>codepicture[csharp]</code>, including <code>partial</code> classes across files.</p>
         </li>
         <li id="milestone-rust" class="roadmap-item">
-          <h3>Rust <span class="tag">Shipped</span></h3>
+          <h3>Rust</h3>
           <p>Rust through <code>codepicture[rust]</code>, following <code>mod</code> trees and trait <code>impl</code>s.</p>
         </li>
         <li id="milestone-render" class="roadmap-item">
-          <h3>Rendered files <span class="tag">Planned</span></h3>
+          <h3>Rendered files <span class="tag tag-planned">Planned</span></h3>
           <p>SVG, PNG and PDF through <code>pip install codepicture[render]</code>, which also needs Node and mermaid-cli.</p>
         </li>
         <li class="roadmap-item">
@@ -2280,7 +2280,7 @@
       <h2>Interfaces</h2>
       <div class="callout-warn"><p><strong>Available now.</strong> The CLI, the <code>/code-picture</code> command, the GitHub Action, Java, C# and Rust work today. Rendered files are planned.</p></div>
 
-      <h3 id="cli">CLI <span class="tag">Shipped</span></h3>
+      <h3 id="cli">CLI</h3>
       <figure class="code-block copyable">
         <figcaption id="cap-cli" class="code-head">
           <span>codepicture</span>
@@ -2304,7 +2304,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
         </div>
       </figure>
 
-      <h3 id="claude-code"><code>/code-picture</code> in Claude Code and Copilot <span class="tag">Shipped</span></h3>
+      <h3 id="claude-code"><code>/code-picture</code> in Claude Code and Copilot</h3>
       <figure class="code-block copyable">
         <figcaption id="cap-cc" class="code-head">
           <span>/code-picture</span>
@@ -2326,7 +2326,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
       </figure>
       <p>Install it once with <code>codepicture install-skill</code> (both agents, every repo) or <code>codepicture install-skill --scope project</code> (shared with the team in <code>.claude/skills</code>). The command only runs <code>codepicture</code>, only when you type it, and writes output to a temp folder, never into the repo. The same skill works in Claude Code, GitHub Copilot CLI and VS Code Copilot Chat.</p>
 
-      <h3 id="action">GitHub Action <span class="tag">Shipped</span></h3>
+      <h3 id="action">GitHub Action</h3>
       <ul>
         <li>Copy <code>examples/workflows/codepicture.yml</code> from the repository to <code>.github/workflows/</code> and pin a release.</li>
         <li>Runs on <code>pull_request</code> for changes to <code>**.py</code>. The job that reads the PR has <code>contents: read</code> only; a second job with <code>pull-requests: write</code> posts the comment and runs no PR code. Never <code>pull_request_target</code>.</li>
@@ -2338,12 +2338,12 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
       <h3 id="outputs">Outputs and styles</h3>
       <div class="table-wrap">
         <table>
-          <thead><tr><th scope="col">Format</th><th scope="col">Status</th><th scope="col">Notes</th></tr></thead>
+          <thead><tr><th scope="col">Format</th><th scope="col">Notes</th></tr></thead>
           <tbody>
-            <tr><td>Mermaid</td><td>Shipped</td><td>Pure Python. Renders natively on GitHub.</td></tr>
-            <tr><td>HTML</td><td>Shipped</td><td>Zoom, fit, node search and toggles for style and edge labels. Bundles a pinned mermaid.js, so it works offline with no CDN.</td></tr>
-            <tr><td>PR comment</td><td>Shipped (Action)</td><td>Always the <code>clean</code> style.</td></tr>
-            <tr><td>SVG, PNG, PDF</td><td>Planned (rendered files)</td><td>Optional <code>codepicture[render]</code> extra plus Node and mermaid-cli.</td></tr>
+            <tr><td>Mermaid</td><td>Pure Python. Renders natively on GitHub.</td></tr>
+            <tr><td>HTML</td><td>Zoom, fit, node search and toggles for style and edge labels. Bundles a pinned mermaid.js, so it works offline with no CDN.</td></tr>
+            <tr><td>PR comment</td><td>From the GitHub Action. Always the <code>clean</code> style.</td></tr>
+            <tr><td>SVG, PNG, PDF <span class="tag tag-planned">Planned</span></td><td>Optional <code>codepicture[render]</code> extra plus Node and mermaid-cli.</td></tr>
           </tbody>
         </table>
       </div>

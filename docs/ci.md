@@ -126,8 +126,9 @@ release loop and the `validate` ruleset needs no bypass. Instead:
   titles starting with "Add ..." / "Fix ..."), or "Under-the-hood improvements".
 - **README:** no version numbers in it. The release badge reads `badges/release.json` from
   the site, and links point to `releases/latest`.
-- **Roadmap and feature tags** (Shipped / Planned) are edited by hand in the PR that ships
-  the feature, like the rest of the page.
+- **Roadmap and feature tags:** only features not yet in a published release get a
+  "Planned" tag; released features carry no tag. Remove the tag by hand in the PR that
+  ships the feature, like the rest of the page.
 
 `check_site.py` (security job) allows only those five placeholders in `docs/`. The `pages`
 job publishes `index.html`, `logo.svg`, `downloads/`, `badges/` and `site-metadata.json`;

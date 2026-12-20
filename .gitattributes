@@ -4,3 +4,6 @@ src/codepicture/assets/MERMAID_* linguist-vendored
 
 # Shell scripts must keep LF on Windows checkouts (CI runs them with sh).
 *.sh text eol=lf
+
+# Language fixtures: byte-exact on every OS (line numbers and hunks are asserted).
+tests/fixtures/** -text

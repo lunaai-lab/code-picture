@@ -126,7 +126,7 @@ def test_no_edge_labels(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> No
 def test_default_base_and_explicit_head(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["diff", str(shop.root), "--head", "main"]) == 0
     out = capsys.readouterr().out
-    assert 'empty["No Python functions changed."]' in out
+    assert 'empty["No functions changed."]' in out
 
 
 def test_html_to_stdout(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:

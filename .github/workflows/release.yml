@@ -146,7 +146,8 @@ jobs:
               names = zf.namelist()
               meta = zf.read(next(n for n in names if n.endswith(".dist-info/METADATA"))).decode()
           assert "Requires-Python: >=3.11\n" in meta, "unexpected Requires-Python"
-          assert "\nRequires-Dist:" not in meta, "runtime dependencies must stay empty"
+          core = [l for l in meta.splitlines() if l.startswith("Requires-Dist:") and "extra ==" not in l]
+          assert not core, f"runtime dependencies must stay empty (extras only): {core}"
           assert "codepicture/py.typed" in names, "py.typed missing from the wheel"
           assert not any(n.startswith("tests/") for n in names), "tests shipped in the wheel"
           PY

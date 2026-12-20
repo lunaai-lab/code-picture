@@ -1,4 +1,4 @@
-"""`[tool.codepicture]` in pyproject.toml, merged with CLI overrides."""
+"""`[tool.codepicture]` in pyproject.toml (or a root `.codepicture.toml`), plus CLI overrides."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+
+from codepicture.languages import NAMES as LANGUAGE_NAMES
 
 FORMATS = ("mermaid", "html", "comment")
 STYLES = ("clean", "sketch")
@@ -29,6 +31,8 @@ class Config:
     base: str = ""
     untracked: bool = True
     edge_labels: bool = True
+    languages: tuple[str, ...] = ()
+    exclude_defaults: bool = True
     formats_from_cli: bool = field(default=False, compare=False)
 
     def with_overrides(self, **overrides: Any) -> Config:
@@ -76,19 +80,38 @@ def _validate(config: Config) -> None:
         raise ConfigError("max_nodes must be at least 1")
     if config.depth < 0:
         raise ConfigError("depth must be 0 or more")
+    for name in config.languages:
+        if name not in LANGUAGE_NAMES:
+            choices = ", ".join(LANGUAGE_NAMES)
+            raise ConfigError(f"unknown language {name!r}; choose from {choices}")
+
+
+def _read_toml(path: Path) -> dict[str, Any]:
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise ConfigError(f"cannot read {path}: {exc}") from exc
 
 
 def load_config(project_root: Path) -> Config:
-    """Read `[tool.codepicture]` from `project_root/pyproject.toml`; defaults if absent."""
+    """`[tool.codepicture]` from pyproject.toml, or `.codepicture.toml`; defaults if neither.
+
+    Settings in both files are an error, so the two can never disagree (ADR 0005).
+    """
+    section: Any = None
     pyproject = project_root / "pyproject.toml"
-    if not pyproject.is_file():
+    if pyproject.is_file():
+        tool = _read_toml(pyproject).get("tool", {})
+        section = tool.get("codepicture") if isinstance(tool, dict) else None
+    standalone = project_root / ".codepicture.toml"
+    if standalone.is_file():
+        if section is not None:
+            raise ConfigError(
+                "settings in both pyproject.toml [tool.codepicture] and .codepicture.toml; keep one"
+            )
+        section = _read_toml(standalone)
+    if section is None:
         return Config()
-    try:
-        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-        raise ConfigError(f"cannot read {pyproject}: {exc}") from exc
-    tool = data.get("tool", {})
-    section = tool.get("codepicture", {}) if isinstance(tool, dict) else {}
     if not isinstance(section, dict):
         raise ConfigError("[tool.codepicture] must be a table")
     return config_from_mapping(section)
@@ -106,12 +129,14 @@ def config_from_mapping(section: dict[str, Any]) -> Config:
         "base",
         "untracked",
         "edge_labels",
+        "languages",
+        "exclude_defaults",
     }
     unknown = sorted(set(section) - known)
     if unknown:
         raise ConfigError(f"unknown [tool.codepicture] key(s): {', '.join(unknown)}")
     values: dict[str, Any] = {}
-    for key in ("formats", "exclude", "denylist_extra", "src_roots"):
+    for key in ("formats", "exclude", "denylist_extra", "src_roots", "languages"):
         if key in section:
             values[key] = _expect_str_list(key, section[key])
     if "formats" in values:
@@ -122,7 +147,7 @@ def config_from_mapping(section: dict[str, Any]) -> Config:
     for key in ("style", "base"):
         if key in section:
             values[key] = _expect_str(key, section[key])
-    for key in ("untracked", "edge_labels"):
+    for key in ("untracked", "edge_labels", "exclude_defaults"):
         if key in section:
             if not isinstance(section[key], bool):
                 raise ConfigError(f"[tool.codepicture] {key} must be true or false")

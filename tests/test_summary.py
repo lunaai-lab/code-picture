@@ -11,8 +11,8 @@ def test_map_has_no_impact_lines() -> None:
 
 
 def test_empty_diff_says_so() -> None:
-    view = View(kind="diff", title="t", empty_message="No Python functions changed.")
-    assert impact_lines(view) == ["No Python functions changed."]
+    view = View(kind="diff", title="t", empty_message="No functions changed.")
+    assert impact_lines(view) == ["No functions changed."]
 
 
 def test_groups_by_status_and_role_including_overflow() -> None:

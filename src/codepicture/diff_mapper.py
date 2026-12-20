@@ -29,6 +29,7 @@ class DiffGraph:
     status: dict[str, ChangeStatus] = field(default_factory=dict)
     unresolved: UnresolvedStats = field(default_factory=UnresolvedStats)
     skipped: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
 
 def _by_path(graph: Graph) -> dict[str, ModuleInfo]:
@@ -136,4 +137,5 @@ def build_diff_graph(
         status=status,
         unresolved=_unresolved_stats(base, head, status, denylist),
         skipped=skipped,
+        notes=list(head.notes),
     )

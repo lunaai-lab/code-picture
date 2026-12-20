@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from codepicture.graph import build_graph
-from codepicture.languages import EXTENSIONS, LANGUAGES, language_for
+from codepicture.languages import EXTENSIONS, LANGUAGES, language_for, selected
+from codepicture.languages.java import JavaLanguage
 from codepicture.languages.python import PythonLanguage
 from codepicture.models import (
     CallSite,
@@ -19,11 +20,14 @@ from codepicture.models import (
 )
 
 
-def test_registry_has_python_only_for_now() -> None:
-    assert [lang.name for lang in LANGUAGES] == ["python"]
-    assert EXTENSIONS == (".py",)
+def test_registry() -> None:
+    assert [lang.name for lang in LANGUAGES] == ["python", "java"]
+    assert EXTENSIONS == (".py", ".java")
     assert isinstance(language_for("src/a.py"), PythonLanguage)
-    assert language_for("src/A.java") is None
+    assert isinstance(language_for("src/A.java"), JavaLanguage)
+    assert language_for("src/a.rb") is None
+    assert [lang.name for lang in selected(())] == ["python", "java"]
+    assert [lang.name for lang in selected(("java",))] == ["java"]
     assert LANGUAGES[0].available()
     assert LANGUAGES[0].extra == ""
     assert "append" in LANGUAGES[0].base_denylist()
@@ -63,6 +67,7 @@ class _Toy:
     extensions: tuple[str, ...] = (".toy",)
     default_excludes: tuple[str, ...] = ("gen/",)
     extra = "toy"
+    label = "Toy"
 
     def __init__(self) -> None:
         self.denylists: list[frozenset[str]] = []
@@ -74,9 +79,9 @@ class _Toy:
         return frozenset({"base"})
 
     def module_names(
-        self, paths: Iterable[str], src_roots: tuple[str, ...]
+        self, files: Mapping[str, bytes], src_roots: tuple[str, ...]
     ) -> dict[str, tuple[str, bool]]:
-        return {path: (path.removesuffix(".toy").replace("/", "::"), False) for path in paths}
+        return {path: (path.removesuffix(".toy").replace("/", "::"), False) for path in files}
 
     def parse(self, path: str, source: bytes, module: str, is_package: bool) -> ModuleInfo | None:
         if b"ERROR" in source:

@@ -64,7 +64,7 @@ def _diff(status: dict[str, ChangeStatus]) -> DiffGraph:
 def test_empty_diff() -> None:
     view = select_diff(DiffGraph(graph=Graph()), max_nodes=40, depth=1, title="t")
     assert view.nodes == []
-    assert view.empty_message == "No Python functions changed."
+    assert view.empty_message == "No functions changed."
 
 
 def test_depth_controls_hops() -> None:
@@ -162,7 +162,7 @@ def test_map_cannot_collapse_flat_modules() -> None:
 
 def test_map_empty_and_unresolved_label() -> None:
     view = select_map(Graph(), max_nodes=5, title="map")
-    assert view.empty_message == "No Python modules found."
+    assert view.empty_message == "No source files found."
     one = select_map(graph_of({"a.py": "def f(cb):\n    return cb()\n"}), max_nodes=5, title="m")
     assert one.footer_lines()[0] == "1 call unresolved repo-wide"
 

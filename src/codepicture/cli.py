@@ -86,7 +86,7 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--no-untracked",
         action="store_true",
-        help="ignore new untracked .py files (WORKTREE and map)",
+        help="ignore new untracked source files (WORKTREE and map)",
     )
     parser.add_argument(
         "--no-edge-labels",

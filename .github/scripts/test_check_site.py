@@ -38,8 +38,20 @@ class CheckSiteTests(unittest.TestCase):
         page = '<a href="https://github.com/lunaai-lab/code-picture">repo</a>'
         self.assertEqual(check_site.check_html("p.html", page), [])
 
-    def test_placeholder_is_flagged(self) -> None:
-        self.assertTrue(check_site.check_html("p.html", "<p>{{VERSION}}</p>"))
+    def test_unknown_placeholder_is_flagged(self) -> None:
+        self.assertTrue(check_site.check_html("p.html", "<p>{{TYPO}}</p>"))
+
+    def test_template_placeholders_are_allowed_in_source_only(self) -> None:
+        page = "<p>{{VERSION}} {{RELEASE_DATE}} {{SITE_UPDATED}}</p>\n{{WHATS_NEW}}"
+        self.assertEqual(check_site.check_html("p.html", page), [])
+        self.assertEqual(len(check_site.check_html("p.html", page, rendered=True)), 4)
+
+    def test_rendered_mode_from_command_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "index.html").write_text("<p>{{VERSION}}</p>", encoding="utf-8")
+            (Path(tmp) / "logo.svg").write_text("<svg/>", encoding="utf-8")
+            self.assertEqual(check_site.main(["check_site.py", tmp]), 0)
+            self.assertEqual(check_site.main(["check_site.py", "--rendered", tmp]), 1)
 
     def test_main_reports_missing_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

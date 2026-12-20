@@ -91,6 +91,8 @@ jobs:
         run: python3 -I .github/scripts/check_site.py docs
       - name: Guard unit tests
         run: python3 -I -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Site renderer tests
+        run: python3 -I .github/scripts/test-render-site.py
       - name: Install hash-locked CI tools
         run: python -m pip install --require-hashes -r .github/security/requirements-ci.txt
       - name: bandit (advisory)
@@ -183,7 +185,8 @@ jobs:
       publish: true
       fallback-bump: patch # no Conventional Commits: +1 on the last digit of X.Y.Z
 
-  # Publish the project site (docs/index.html + logo.svg) after validated main changes.
+  # Publish the project site (docs/index.html + logo.svg, rendered with the latest release's
+  # version, dates, downloads and What's new) after validated main changes.
   # Also runs on a manual CI run of main. Needs Settings > Pages > Source = "GitHub Actions".
   # Only the files named here are published; ADRs and other docs stay in the repo.
   pages:
@@ -207,12 +210,52 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Build site
+      - name: Build site with the release assets
+        # Mirrors Prompt-suite: the site is rendered from the latest release at deploy time,
+        # so README and docs/ never need a commit after a release (no bot pushes, no loops).
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
         run: |
           set -euo pipefail
-          mkdir -p _site
+          if [ -z "$VERSION" ]; then
+            VERSION=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName | ltrimstr("v")')
+          fi
+          mkdir -p _site/downloads
           # Keep in step with SITE_FILES in .github/scripts/check_site.py.
           cp docs/index.html docs/logo.svg _site/
+          files=("codepicture-${VERSION}-py3-none-any.whl" "codepicture-${VERSION}.tar.gz"
+                 install.py install.sh install.ps1 SHA256SUMS)
+          gh release download "v${VERSION}" --repo "$GITHUB_REPOSITORY" --dir _site/downloads \
+            $(printf -- '--pattern %s ' "${files[@]}")
+          (cd _site/downloads && sha256sum --strict --check SHA256SUMS)
+          python3 - "$VERSION" > _site/downloads/latest.json <<'PY'
+          import json, sys
+          v = sys.argv[1]
+          files = [f"codepicture-{v}-py3-none-any.whl", f"codepicture-{v}.tar.gz",
+                   "install.py", "install.sh", "install.ps1", "SHA256SUMS"]
+          print(json.dumps({"version": v, "files": files}))
+          PY
+          # Shields.io endpoint badge, as in Prompt-suite (README uses it).
+          mkdir -p _site/badges
+          printf '{"schemaVersion":1,"label":"release","message":"v%s","color":"blue","cacheSeconds":300}\n' \
+            "$VERSION" > _site/badges/release.json
+          # Fill {{VERSION}}, the dates and the What's new chapter (docs/whats-new.md, else
+          # generated from commit titles) so the page works without JavaScript.
+          RELEASE_PUBLISHED_AT=$(gh release view "v${VERSION}" --repo "$GITHUB_REPOSITORY" --json publishedAt --jq .publishedAt)
+          UPDATED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          STATUS=$(curl --silent --show-error --location --output "$RUNNER_TEMP/previous-site-metadata.json" --write-out '%{http_code}' "$SITE_URL/site-metadata.json")
+          previous=()
+          if [ "$STATUS" = 200 ]; then
+            previous=(--previous-metadata "$RUNNER_TEMP/previous-site-metadata.json")
+          elif [ "$STATUS" != 404 ]; then
+            echo "::error::Could not retrieve previous site metadata (HTTP $STATUS)"
+            exit 1
+          fi
+          python3 .github/scripts/render-site.py "$VERSION" _site docs/whats-new.md 5 --repo "$GITHUB_REPOSITORY" \
+            --release-published-at "$RELEASE_PUBLISHED_AT" --updated-at "$UPDATED_AT" "${previous[@]}"
+          python3 -I .github/scripts/check_site.py --rendered _site
           touch _site/.nojekyll
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # actions/configure-pages@v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # actions/upload-pages-artifact@v5.0.1

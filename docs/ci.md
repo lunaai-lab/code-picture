@@ -20,7 +20,7 @@ push to main:  test (matrix) | installer (matrix) | lint | security             
 | `release-dry-run` | Works out the next version, builds wheel + sdist, checks metadata, smoke-installs the wheel and the installer, uploads them as an artifact (PRs only) | Yes |
 | `validate` | The single required check. Fails if any job above failed; on `main` also if one was skipped. | Yes |
 | `release` | Tags and publishes a GitHub Release on every validated merge (main only, after `validate`) | n/a |
-| `pages` | Publishes the project site (`docs/index.html`, `docs/logo.svg`) to GitHub Pages (main only, after `validate` and `release`) | n/a |
+| `pages` | Renders and publishes the project site with the latest release (main only, after `validate` and `release`; see below) | n/a |
 
 Run the same checks locally:
 
@@ -100,7 +100,27 @@ internal repos.
 ## Project site
 
 `docs/index.html` is a single self-contained page (inline CSS and JS, no CDN), styled after
-Prompt-suite's site. Open it straight from disk to preview. The `pages` job publishes only
-`index.html` and `logo.svg`; ADRs and other docs stay in the repo and the page links to them
-on GitHub. Keep it honest: features are labelled with the release that brings them until
-that release ships.
+Prompt-suite's site. Open it straight from disk to preview (placeholders show as `{{...}}`).
+
+### Kept current after every release, without commits
+
+Mirrors Prompt-suite: nothing commits back to `main` after a release, so there is no
+release loop and the `validate` ruleset needs no bypass. Instead:
+
+- **Site:** the `pages` job runs after `release` on every push to `main`. It downloads the
+  latest release's wheel, sdist, installers and `SHA256SUMS` into `downloads/` (checked
+  against `SHA256SUMS`), writes `downloads/latest.json` and `badges/release.json`, and runs
+  `.github/scripts/render-site.py`, which fills `{{VERSION}}`, `{{RELEASE_DATE}}`,
+  `{{SITE_UPDATED}}` and `{{WHATS_NEW}}`. `check_site.py --rendered` then fails the deploy
+  if anything is left unfilled.
+- **What's new:** the newest five releases. A curated section in `docs/whats-new.md` wins;
+  otherwise the entry is written from the release's commit titles (`feat:`/`fix:`, or
+  titles starting with "Add ..." / "Fix ..."), or "Under-the-hood improvements".
+- **README:** no version numbers in it. The release badge reads `badges/release.json` from
+  the site, and links point to `releases/latest`.
+- **Roadmap and feature tags** (Shipped / Planned) are edited by hand in the PR that ships
+  the feature, like the rest of the page.
+
+`check_site.py` (security job) allows only those four placeholders in `docs/`. The `pages`
+job publishes `index.html`, `logo.svg`, `downloads/`, `badges/` and `site-metadata.json`;
+ADRs and other docs stay in the repo and the page links to them on GitHub.

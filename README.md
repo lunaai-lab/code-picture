@@ -10,13 +10,29 @@
 [Latest release](https://github.com/lunaai-lab/code-picture/releases/latest) ·
 [What's new](https://lunaai-lab.github.io/code-picture/#whats-new)
 
+> **A picture is worth a thousand lines of code.**
+
 Give reviewers a picture of a change before they read the diff.
+
+![CodePicture HTML output for one commit of this repository: changed functions in yellow, their callers and callees grouped by module, call arguments and signatures on the edges](docs/screenshots/diff-overlay.png)
+
+<details>
+<summary>Same page in dark mode, edge labels off, searching for <code>default_base</code></summary>
+
+![The same diagram in dark mode with edge labels off and three nodes matching default_base highlighted](docs/screenshots/diff-dark-search.png)
+
+</details>
+
+Real output of `codepicture diff . --base f42fa9c^1 --head f42fa9c --format html` (v0.2.1) on
+commit `f42fa9c` of this repository.
 
 CodePicture turns a pull request into a diagram that shows which functions it adds,
 changes, or deletes, who calls them, and what they call. The goal is to answer
 "what does this change touch?" in seconds instead of minutes of scrolling.
 
-> **Status:** the `codepicture` CLI (milestone 1, first released as v0.1.0) is implemented.
+> **Status:** milestone 1 has shipped: the `codepicture` CLI (`diff`, `map`, working-tree view,
+> Mermaid and zoomable HTML, edge labels, `help`), the installer for macOS, Linux and Windows,
+> and automatic releases. Milestones 2 to 7 are planned.
 > Every validated merge to `main` ships a release; milestones below are named by feature,
 > not by version number. Key decisions are recorded in
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
@@ -133,8 +149,16 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 3. **Repo map** (`codepicture map`): module-level graph, built from the same analysis.
 4. **Outputs:** Mermaid and zoomable, offline HTML (`--open` opens it in the browser).
 5. **Styles:** `clean` and `sketch`.
+6. **Edge labels:** call-site arguments and the callee's signature on each edge, with inferred
+   return types marked `~` ([ADR 0004](docs/adr/0004-edge-labels.md)). `--no-edge-labels` or
+   the HTML toggle hides them.
+7. **`codepicture help`:** version, commands and their usage.
+8. **Installer:** install, upgrade and uninstall on macOS, Linux and Windows
+   ([docs/install.md](docs/install.md)).
+9. **Automatic releases:** every validated merge to `main` ships a GitHub Release
+   ([docs/ci.md](docs/ci.md)).
 
-### Milestone 2: `/code-picture` command for Claude Code and GitHub Copilot
+### Milestone 2: `/code-picture` command for Claude Code and GitHub Copilot (planned)
 
 - One thin agent skill, `/code-picture [flags]`, that runs the CLI on the working tree,
   shows the Mermaid and a short summary in chat, and writes (or `--open`s) the HTML.
@@ -142,7 +166,7 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
   ([ADR 0006](docs/adr/0006-code-picture-for-claude-and-copilot.md)).
 - `codepicture install-skill` installs it for one or both.
 
-### Milestone 3: GitHub Action
+### Milestone 3: GitHub Action (planned)
 
 - `--format comment` (sticky PR comment Markdown, always `clean`) plus `--artifact-url`.
 - Example workflow that posts one sticky comment per PR and uploads the HTML artifact.
@@ -150,7 +174,7 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 - Also in this timeframe: a refactor PR that puts Python behind a language-neutral
   `LanguageParser` interface, with no output change.
 
-### Milestones 4 to 6: Java, C# and Rust
+### Milestones 4 to 6: Java, C# and Rust (planned)
 
 One milestone and one PR per language, in priority order: **Java, C#, Rust**. See [ADR 0005](docs/adr/0005-java-csharp-rust-support.md).
 
@@ -163,7 +187,7 @@ One milestone and one PR per language, in priority order: **Java, C#, Rust**. Se
   Unknown receivers fall back to dashed "likely" edges, and the rest are counted.
 - Files whose extra is not installed are skipped with a footer hint, not an error.
 
-### Milestone 7: rendered files
+### Milestone 7: rendered files (planned)
 
 - Rendered files: **SVG, PNG, PDF** through an optional extra (`pip install codepicture[render]`).
   The extra only adds the Python glue. It also needs Node and
@@ -416,15 +440,15 @@ exclude_defaults = true         # from milestone 4; built-in excludes such as ta
 Milestones are named by feature; each ships in whatever version the automatic release
 flow gives its merge.
 
-1. **CLI (shipped, v0.1.0):** `diff` and `map` CLI, working-tree view, Mermaid and zoomable
-   HTML, `clean` and `sketch`.
-2. **`/code-picture` command:** for Claude Code and GitHub Copilot, and `install-skill`.
-3. **GitHub Action:** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
-4. **Pilot review:** after 10 to 20 PRs with the Action, decide based on feedback.
-5. **Java** through `codepicture[java]`.
-6. **C#** through `codepicture[csharp]`.
-7. **Rust** through `codepicture[rust]`.
-8. **Rendered files:** SVG, PNG, PDF through `codepicture[render]`.
+1. **CLI (shipped, v0.1.0 to v0.2.1):** `diff` and `map` CLI, working-tree view, Mermaid and
+   zoomable HTML, `clean` and `sketch`, edge labels, `help`, installer, automatic releases.
+2. **`/code-picture` command (planned):** for Claude Code and GitHub Copilot, and `install-skill`.
+3. **GitHub Action (planned):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
+4. **Pilot review (planned):** after 10 to 20 PRs with the Action, decide based on feedback.
+5. **Java (planned)** through `codepicture[java]`.
+6. **C# (planned)** through `codepicture[csharp]`.
+7. **Rust (planned)** through `codepicture[rust]`.
+8. **Rendered files (planned):** SVG, PNG, PDF through `codepicture[render]`.
 9. **Later:** type-aware resolution, per-commit views.
 
 ## Development

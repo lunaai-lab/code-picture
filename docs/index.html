@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <script>try{const s=localStorage.getItem("cp-theme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s}catch{}</script>
 <title>CodePicture — See What a Python Pull Request Changes, as a Diagram</title>
-<meta name="description" content="CodePicture turns a Python pull request into a call-graph diagram: changed, added and deleted functions, their callers and callees. In development: CLI, /code-picture command for Claude Code and GitHub Copilot, and GitHub Action.">
+<meta name="description" content="A picture is worth a thousand lines of code. CodePicture turns a Python pull request into a call-graph diagram: changed, added and deleted functions, their callers and callees. The CLI is available now; a /code-picture command for Claude Code and GitHub Copilot and a GitHub Action are planned.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
 @layer reset, tokens, base, layout, components, utilities;
@@ -744,6 +744,12 @@
     color: var(--accent);
   }
 
+  .tagline {
+    font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+    font-style: italic;
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+  }
   .lead {
     font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.25rem);
     line-height: 1.55;
@@ -1927,6 +1933,13 @@
     background-color: var(--surface-elevated);
   }
 
+  .screenshot img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border: 1px solid var(--border-subtle);
+  }
+
   .diagram-figure figcaption {
     margin-block-start: 0.75rem;
     color: var(--muted);
@@ -2026,6 +2039,7 @@
         <ul id="site-menu" class="site-menu" popover="auto">
           <li><a href="#download">Download</a></li>
           <li><a href="#features">Features</a></li>
+          <li><a href="#screenshots">Screenshots</a></li>
           <li><a href="#how-it-works">How it works</a></li>
           <li><a href="#roadmap">Roadmap</a></li>
           <li><a href="#interfaces">Interfaces</a></li>
@@ -2068,6 +2082,7 @@
     <div class="hero-copy">
       <p class="status-pill"><span class="tag">v{{VERSION}}</span> Released {{RELEASE_DATE}} · every validated merge to main ships a release</p>
       <h1 id="main-content" tabindex="-1">See the change.<br><span>Before you read the diff.</span></h1>
+      <p class="tagline">A picture is worth a thousand lines of code.</p>
       <p class="lead">CodePicture turns a Python pull request into a diagram. It shows which functions the change adds, changes or deletes, who calls them, and what they call, so reviewers can answer “what does this touch?” in seconds instead of minutes of scrolling.</p>
       <div class="actions">
         <a class="btn-primary" href="#download">Download v{{VERSION}} <span aria-hidden="true">↓</span></a>
@@ -2089,7 +2104,7 @@
         <li class="cli">
           <a class="map-link" href="#milestone-cli">
             <strong>CLI · shipped</strong>
-            <small>Diff overlay · repo map · Mermaid + zoomable HTML</small>
+            <small>Diff overlay · repo map · edge labels · zoomable HTML</small>
           </a>
         </li>
         <li>
@@ -2149,11 +2164,28 @@
       <li class="tool-card"><h3>Working-tree view <span class="tag">Shipped</span></h3><p>Committed branch work plus staged, unstaged and new untracked <code>.py</code> files, compared with the default branch.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Repo map <span class="tag">Shipped</span></h3><p>A module-level graph of the whole repository, built from the same analysis.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Mermaid + zoomable HTML <span class="tag">Shipped</span></h3><p>Mermaid that GitHub renders natively, and an offline HTML page with zoom, fit and node search. <code>clean</code> or hand-drawn <code>sketch</code> style.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Edge labels <span class="tag">Shipped</span></h3><p>Each call edge shows the arguments at the call site and the callee’s signature. Untyped return types are inferred and marked <code>~</code>. Turn them off with <code>--no-edge-labels</code> or the HTML toggle.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Install, upgrade, uninstall <span class="tag">Shipped</span></h3><p>One installer for macOS, Linux and Windows that checks <code>SHA256SUMS</code>, keeps a private environment and adds a <code>codepicture</code> command. <code>codepicture help</code> lists every command.</p><a class="tool-card-link" href="#download">Download <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3><code>/code-picture</code> command <span class="tag">Planned</span></h3><p>In Claude Code or GitHub Copilot, <code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>GitHub Action <span class="tag">Planned</span></h3><p>One sticky PR comment per pull request with the diagram, an unresolved-call count and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Java, C# and Rust <span class="tag">Planned</span></h3><p>The same diagrams for Java, then C#, then Rust, through optional <code>codepicture[java]</code>, <code>[csharp]</code> and <code>[rust]</code> extras built on tree-sitter.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">Planned</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
     </ul>
+  </section>
+
+  <section id="screenshots" tabindex="-1" class="section">
+    <h2 class="section-title">Real output.<br>From this repository.</h2>
+    <p class="note">Both pictures are the HTML page that <code>codepicture diff . --base f42fa9c^1 --head f42fa9c --format html</code> (v0.2.1) writes for one commit of CodePicture itself: “Default base: try origin/main before a possibly stale local main”.</p>
+    <figure class="diagram-figure screenshot">
+      <a href="screenshots/diff-overlay.png" title="Open full size"><img src="screenshots/diff-overlay.png" width="1500" height="780" loading="lazy" decoding="async"
+          alt="CodePicture HTML page for one commit: changed functions build_parser, default_base and two tests are yellow, with their callers and callees grouped in module boxes and call arguments and signatures on the edges."></a>
+      <figcaption>The diff overlay with edge labels on: the four changed functions in yellow, one hop of callers and callees, grouped by module. Dashed edges are “likely” calls.</figcaption>
+    </figure>
+    <figure class="diagram-figure screenshot">
+      <a href="screenshots/diff-dark-search.png" title="Open full size"><img src="screenshots/diff-dark-search.png" width="1500" height="780" loading="lazy" decoding="async"
+          alt="The same diagram in dark mode with edge labels off, after searching for default_base: three matching nodes are highlighted."></a>
+      <figcaption>The same page in dark mode, edge labels off, searching for <code>default_base</code>: three matches highlighted. Zoom with the buttons, wheel, pinch or keys.</figcaption>
+    </figure>
   </section>
 
   <div class="documentation">
@@ -2186,7 +2218,7 @@
           <path class="d-edge" d="M440 124 L478 88" marker-end="url(#arrow)"/>
           <path class="d-edge" d="M440 142 L478 176" marker-end="url(#arrow)"/>
         </svg>
-        <figcaption>Illustration of the planned PR overlay: <span class="key key-changed">changed</span> <span class="key key-added">added</span> dashed = likely call (matched by a unique method name).</figcaption>
+        <figcaption>Illustration of the PR overlay: <span class="key key-changed">changed</span> <span class="key key-added">added</span> dashed = likely call (matched by a unique method name).</figcaption>
       </figure>
       <ol>
         <li><strong>Collect files.</strong> Tracked <code>*.py</code> files from <code>git ls-files</code> (respects <code>.gitignore</code>), minus <code>exclude</code> globs.</li>
@@ -2204,7 +2236,7 @@
       <ol class="roadmap" role="list">
         <li id="milestone-cli" class="roadmap-item">
           <h3>CLI <span class="tag">Shipped</span></h3>
-          <p><code>codepicture diff</code> and <code>codepicture map</code>, the working-tree view, Mermaid and zoomable HTML output, <code>clean</code> and <code>sketch</code> styles.</p>
+          <p><code>codepicture diff</code> and <code>codepicture map</code>, the working-tree view, Mermaid and zoomable HTML output, <code>clean</code> and <code>sketch</code> styles, edge labels, <code>codepicture help</code>, the installer for macOS, Linux and Windows, and a release on every merge to <code>main</code>.</p>
         </li>
         <li id="milestone-command" class="roadmap-item">
           <h3><code>/code-picture</code> command <span class="tag">Planned</span></h3>
@@ -2263,6 +2295,8 @@
 codepicture diff . --head WORKTREE              # committed + uncommitted work vs default branch
 codepicture diff . --base HEAD --head WORKTREE  # only uncommitted changes
 codepicture map  .                              # repo map
+codepicture diff . --no-edge-labels             # hide call arguments and signatures
+codepicture help                                # version, commands and their usage
 codepicture diff . --head WORKTREE --format html --style sketch --open</code></pre>
         </div>
       </figure>
@@ -2303,7 +2337,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
           <thead><tr><th scope="col">Format</th><th scope="col">Status</th><th scope="col">Notes</th></tr></thead>
           <tbody>
             <tr><td>Mermaid</td><td>Shipped</td><td>Pure Python. Renders natively on GitHub.</td></tr>
-            <tr><td>HTML</td><td>Shipped</td><td>Zoom, fit and node search. Bundles a pinned mermaid.js, so it works offline with no CDN.</td></tr>
+            <tr><td>HTML</td><td>Shipped</td><td>Zoom, fit, node search and toggles for style and edge labels. Bundles a pinned mermaid.js, so it works offline with no CDN.</td></tr>
             <tr><td>PR comment</td><td>Planned (Action)</td><td>Always the <code>clean</code> style.</td></tr>
             <tr><td>SVG, PNG, PDF</td><td>Planned (rendered files)</td><td>Optional <code>codepicture[render]</code> extra plus Node and mermaid-cli.</td></tr>
           </tbody>

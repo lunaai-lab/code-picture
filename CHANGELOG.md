@@ -9,6 +9,8 @@ matches the released version (`## X.Y.Z` or `## [X.Y.Z]`) into the GitHub Releas
   wrappers) installs the latest release into a private venv with a `codepicture` launcher,
   checks the wheel against `SHA256SUMS`, and takes `--upgrade` and `--uninstall`. The scripts
   are attached to each GitHub Release. See docs/install.md.
+- Help: `codepicture help [COMMAND]`, `-h`, `-help` and `--help` show the version, the
+  commands with short descriptions, and each command's usage.
 - Edge labels: each call edge shows the call-site arguments and the callee's signature
   (type hints, else a `~` return type inferred from `return` statements). On by default;
   `--no-edge-labels`, `edge_labels = false`, and a Labels toggle in the HTML.

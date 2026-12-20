@@ -30,7 +30,51 @@ def test_no_arguments_prints_help(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([]) == 0
     out = capsys.readouterr().out
     assert "usage: codepicture" in out
-    assert "{diff,map}" in out
+    assert "codepicture diff [-h]" in out
+
+
+@pytest.mark.parametrize("flag", ["-h", "-help", "--help"])
+def test_help_flags_show_version_commands_and_usage(
+    flag: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main([flag])
+    assert exc.value.code == 0
+    out = capsys.readouterr().out
+    assert f"codepicture {codepicture.__version__}" in out
+    for command, summary in [
+        ("diff", "changed functions plus callers"),
+        ("map", "module-level map"),
+        ("help", "show this help"),
+    ]:
+        assert re.search(rf"^ +{command} +{summary}", out, re.MULTILINE)
+        assert f"codepicture {command} [-h]" in out
+
+
+def test_help_command_matches_help_flag(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["help"]) == 0
+    from_command = capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    assert capsys.readouterr().out == from_command
+
+
+@pytest.mark.parametrize("command", ["diff", "map", "help"])
+def test_help_for_one_command(command: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["help", command]) == 0
+    from_command = capsys.readouterr().out
+    assert from_command.startswith(f"usage: codepicture {command} ")
+    with pytest.raises(SystemExit) as exc:
+        main([command, "-help"])
+    assert exc.value.code == 0
+    assert capsys.readouterr().out == from_command
+
+
+def test_help_unknown_command(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["help", "nope"])
+    assert exc.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
 
 
 def test_module_entry_point(

@@ -58,15 +58,19 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   `assets/mermaid.min.js`.
 - `models.py`: shared dataclasses/enums (`Symbol`, `Graph`, `View`, …). `config.py`: reads
   `[tool.codepicture]` from the **analysed** repo's `pyproject.toml`; CLI flags override it.
+- **Hard constraints** enforced by CI (`.github/scripts/redflag_scan.py`, scope `src/` and
+  `scripts/`): no `eval`/`exec`, `pickle`/`marshal`, `os.system`, `shell=True`, string
+  `subprocess` calls, `ctypes`, base64 blobs, URL hosts outside its `HOST_ALLOWLIST`, credential
+  paths. Exceptions need an `ALLOWLIST` entry with a reason. Also no third-party runtime deps
+  (policy, see below; not checked by the scan). Network access only in explicit opt-in
+  commands: the CLI and its HTML page make none; only the maintainer script
+  `scripts/update_mermaid.py` downloads.
 
 ## Constraints that aren't obvious
 
 - **No runtime dependencies.** `dependencies = []` must stay empty; JS ships as package data.
 - **Mermaid bundle is pinned twice**: `MERMAID_SHA256` in `scripts/update_mermaid.py` and in
   `src/codepicture/render/html.py`. Upgrade only via `scripts/update_mermaid.py` (see its docstring).
-- **`redflag_scan.py` blocks** in `src/` and `scripts/`: `eval`/`exec`, pickle/marshal,
-  `os.system`, `shell=True`, string `subprocess` calls, `ctypes`, base64 blobs, URLs to hosts
-  not on its `HOST_ALLOWLIST`, credential paths. Exceptions need an `ALLOWLIST` entry with a reason.
 - **Workflows**: every action pinned to a full commit SHA, no `pull_request_target`, top-level
   `permissions:`, `persist-credentials: false` on every checkout (enforced by `check_workflows.py`).
 - **`docs/` is the GitHub Pages site**: no remote scripts/styles/images, all anchors must resolve,

@@ -18,13 +18,17 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 ## Quick start (v0.1)
 
 ```bash
-pip install codepicture-0.1.0-py3-none-any.whl     # from the GitHub Release
+python3 -I install.py                              # from the GitHub Release; see docs/install.md
 codepicture diff . --head WORKTREE --open          # your uncommitted work, in the browser
 codepicture diff . --base main --head HEAD         # Mermaid on stdout
 codepicture diff . --out build/picture             # diff.mmd + diff.html (config formats)
 codepicture map . --format html --out build/map    # module map
 codepicture help                                   # version, commands and their usage
 ```
+
+`install.py` puts a `codepicture` launcher on your PATH (macOS, Linux, Windows) and also
+takes `--upgrade` and `--uninstall`; `pip install codepicture-X.Y.Z-py3-none-any.whl` into an
+environment of your own works too. Details: [docs/install.md](docs/install.md).
 
 Without `--out`, one format goes to stdout (Mermaid unless `--format` says otherwise).
 `--open` without `--out` writes to a new temp folder. Exit codes: `0` ok, `1` git error,

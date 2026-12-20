@@ -86,9 +86,13 @@ jobs:
           python -m pip install --require-hashes -r .github/security/requirements-build.txt
           python -m build --no-isolation --outdir dist
 
+      - name: Add the installer scripts
+        run: cp scripts/install.py scripts/install.sh scripts/install.ps1 dist/
+
       - name: Validate release asset set and generate SHA-256 checksums
         run: |
-          assets=("codepicture-${VERSION}-py3-none-any.whl" "codepicture-${VERSION}.tar.gz")
+          assets=("codepicture-${VERSION}-py3-none-any.whl" "codepicture-${VERSION}.tar.gz"
+                  "install.py" "install.sh" "install.ps1")
           for asset in "${assets[@]}"; do
             [ -s "dist/$asset" ] || { echo "::error file=dist/$asset::missing or empty release asset"; exit 1; }
           done
@@ -116,14 +120,26 @@ jobs:
           [ "$got" = "codepicture $VERSION" ] || { echo "::error::console script printed '$got'"; exit 1; }
           "$RUNNER_TEMP/smoke/bin/python" -I -m codepicture --version
 
+      - name: Smoke test the installer with the release assets
+        run: |
+          where=(--home "$RUNNER_TEMP/cp-home" --bin-dir "$RUNNER_TEMP/cp-bin")
+          sh dist/install.sh --wheel "dist/codepicture-${VERSION}-py3-none-any.whl" "${where[@]}"
+          got=$("$RUNNER_TEMP/cp-bin/codepicture" --version)
+          [ "$got" = "codepicture $VERSION" ] || { echo "::error::launcher printed '$got'"; exit 1; }
+          sh dist/install.sh --uninstall "${where[@]}"
+          [ ! -e "$RUNNER_TEMP/cp-home" ] || { echo "::error::uninstall left files"; exit 1; }
+
       - name: Write release notes
         run: |
           section() { awk -v v="$2" 'on && /^## / {exit} on {print} index($0, "## [" v "]") == 1 || $0 == "## " v || index($0, "## " v " ") == 1 {on=1}' "$1"; }
           {
             section CHANGELOG.md "$VERSION"
             echo
-            echo "Install: download the wheel and run \`pip install codepicture-$VERSION-py3-none-any.whl\`."
-            echo "Check it first: \`sha256sum --check SHA256SUMS\`."
+            echo "Install for your user (macOS, Linux, Windows; Python 3.11+): download \`install.py\` and run"
+            echo "\`python3 -I install.py --version $VERSION\` (\`py -3 -I install.py ...\` on Windows). It fetches"
+            echo "the wheel, checks it against \`SHA256SUMS\` and adds a \`codepicture\` launcher. Without"
+            echo "\`--version\` it installs the latest release; \`--upgrade\` and \`--uninstall\` do what they say."
+            echo "Or into an environment of your own: \`pip install codepicture-$VERSION-py3-none-any.whl\`."
             echo
             echo "## Commits${PREVIOUS:+ since $PREVIOUS}"
             echo

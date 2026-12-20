@@ -27,6 +27,9 @@ python3 -I .github/scripts/redflag_scan.py .
 python3 -I .github/scripts/check_site.py docs
 python3 -I -m unittest discover -s .github/scripts -p 'test_*.py'
 
+# Installer end-to-end (what the CI `installer` job runs; needs a built wheel in dist/)
+python tests/e2e_install.py dist [--network]
+
 # Run the CLI from source
 python -m codepicture diff . --head WORKTREE    # uncommitted work vs default branch
 python -m codepicture map . --format html --out build/map
@@ -64,7 +67,8 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   paths. Exceptions need an `ALLOWLIST` entry with a reason. Also no third-party runtime deps
   (policy, see below; not checked by the scan). Network access only in explicit opt-in
   commands: the CLI and its HTML page make none; only the maintainer script
-  `scripts/update_mermaid.py` downloads.
+  `scripts/update_mermaid.py` (npm registry) and the user installer `scripts/install.py`
+  (this repo's GitHub Releases only) download.
 
 ## Constraints that aren't obvious
 
@@ -82,5 +86,8 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   `X.Y.Z.devN` = no release; a plain `X.Y.Z` on main tags and publishes a GitHub Release and
   requires a matching `## X.Y.Z` section in `CHANGELOG.md`. Add user-visible changes under
   `## Unreleased`. No PyPI. Details: `docs/ci.md`.
+- **Installer**: `scripts/install.py` (+ `install.sh`/`install.ps1` wrappers) is stdlib-only and
+  ships as a release asset; it is not part of the package. Private venv per user, launcher runs
+  `python -I -m codepicture`. Behaviour and safety rules: `docs/install.md`.
 - README documents some not-yet-built features (e.g. `install-skill` / `/code-picture` skill is
   v0.2, `--format comment` v0.3, SVG/PNG/PDF v0.4). Check `cli.py` before assuming a flag exists.

@@ -1,5 +1,6 @@
 # Build backend and frontend for release builds (`python -m build --no-isolation`), so the
 # build tools are hash-locked too. Keep hatchling in step with [build-system] in pyproject.toml.
-# Compile: uv pip compile .github/security/requirements-build.in --generate-hashes --python-version 3.13 -o .github/security/requirements-build.txt
+# Universal (the installer CI job builds on Windows and macOS too, on 3.11+):
+# Compile: uv pip compile .github/security/requirements-build.in --generate-hashes --universal --python-version 3.11 -o .github/security/requirements-build.txt
 build==1.6.1
 hatchling==1.33.0

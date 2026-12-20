@@ -107,6 +107,32 @@ jobs:
           "$RUNNER_TEMP/semgrep/bin/python" -m pip install --require-hashes -r .github/security/requirements-semgrep.txt
           "$RUNNER_TEMP/semgrep/bin/semgrep" --config .github/semgrep/ --metrics=off --error src
 
+  # scripts/install.py through its wrappers (install.sh, install.ps1) on all three OSes:
+  # install a freshly built wheel, run the launcher, upgrade, uninstall, then the same
+  # against the latest GitHub Release. See tests/e2e_install.py.
+  installer:
+    name: installer (${{ matrix.os }}, ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Build the wheel (hash-locked build tools, no build isolation)
+        run: |
+          python -m pip install --require-hashes -r .github/security/requirements-build.txt
+          python -m build --no-isolation --wheel --outdir dist
+      - name: Install, run, upgrade and uninstall (local wheel, then latest release)
+        run: python tests/e2e_install.py dist --network
+
   release-dry-run:
     if: github.event_name != 'push'
     uses: ./.github/workflows/release.yml
@@ -116,7 +142,7 @@ jobs:
   # The gate. Fails if any validation job failed or was cancelled, and on main also if
   # one was skipped, so `release` never runs on partly validated code.
   validate:
-    needs: [test, lint, security, release-dry-run]
+    needs: [test, installer, lint, security, release-dry-run]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

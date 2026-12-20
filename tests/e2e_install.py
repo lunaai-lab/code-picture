@@ -1,0 +1,134 @@
+"""End-to-end check of the installers on the current OS (CI `installer` job).
+
+    python tests/e2e_install.py DIST_DIR [--network]
+
+DIST_DIR holds the freshly built wheel. The script then, in a throwaway home folder,
+  1. installs that wheel through the platform wrapper (install.sh, or install.ps1 on Windows)
+     with a SHA256SUMS check, and on Windows lets it add the launcher folder to the user PATH,
+  2. runs the launcher from a folder that has its own `codepicture` package (must not shadow),
+     and draws a map of this repository with it,
+  3. checks that --upgrade is a no-op on the same version and --upgrade --force reinstalls,
+  4. with --network: installs the latest GitHub Release into a second home,
+  5. uninstalls both and checks that no files, launcher or PATH entry are left.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / "scripts"
+WINDOWS = os.name == "nt"
+
+
+def check(cond: bool, message: str) -> None:
+    if not cond:
+        print(f"FAIL: {message}", file=sys.stderr)
+        raise SystemExit(1)
+    print(f"ok: {message}")
+
+
+def run(cmd: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=False)
+    print(f"$ {' '.join(cmd)}\n{proc.stdout}{proc.stderr}", end="")
+    return proc
+
+
+def wrapper(*args: str) -> list[str]:
+    if WINDOWS:
+        ps = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass"]
+        return [*ps, "-File", str(SCRIPTS / "install.ps1"), *args]
+    return ["sh", str(SCRIPTS / "install.sh"), *args]
+
+
+def user_path() -> str:
+    if sys.platform != "win32":
+        return ""
+    import winreg
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+        try:
+            return str(winreg.QueryValueEx(key, "Path")[0])
+        except FileNotFoundError:
+            return ""
+
+
+def in_user_path(directory: Path) -> bool:
+    want = os.path.normcase(os.path.normpath(str(directory)))
+    return any(
+        os.path.normcase(os.path.normpath(p)) == want for p in user_path().split(";") if p.strip()
+    )
+
+
+def main() -> int:
+    dist = Path(sys.argv[1]).resolve()
+    network = "--network" in sys.argv[2:]
+    wheels = sorted(dist.glob("codepicture-*-py3-none-any.whl"))
+    check(len(wheels) == 1, f"one wheel in {dist}")
+    wheel = wheels[0]
+    version = wheel.name.split("-")[1]
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td).resolve()
+        staged = tmp / "dist"
+        staged.mkdir()
+        (staged / wheel.name).write_bytes(wheel.read_bytes())
+        digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+        (staged / "SHA256SUMS").write_text(f"{digest}  {wheel.name}\n", encoding="utf-8")
+        home, bin_dir = tmp / "home", tmp / "bin"
+        where = ["--home", str(home), "--bin-dir", str(bin_dir)]
+        launcher = bin_dir / ("codepicture.cmd" if WINDOWS else "codepicture")
+        before = user_path()
+
+        proc = run(wrapper("--wheel", str(staged / wheel.name), *where))
+        check(proc.returncode == 0, "install through the wrapper")
+        check("checksum not verified" not in proc.stdout, "wheel checked against SHA256SUMS")
+        check(launcher.is_file(), f"launcher at {launcher}")
+        if WINDOWS:
+            check(in_user_path(bin_dir), "launcher folder added to the user PATH")
+
+        shadow = tmp / "repo"
+        (shadow / "codepicture").mkdir(parents=True)
+        (shadow / "codepicture" / "__init__.py").write_text("raise SystemExit('shadowed')\n")
+        proc = run([str(launcher), "--version"], cwd=shadow)
+        check(proc.stdout.strip() == f"codepicture {version}", "launcher runs the installed CLI")
+        out = tmp / "map"
+        proc = run([str(launcher), "map", str(ROOT), "--format", "html", "--out", str(out)])
+        check(proc.returncode == 0 and (out / "map.html").is_file(), "launcher draws a repo map")
+
+        proc = run(wrapper("--upgrade", "--wheel", str(staged / wheel.name), *where))
+        check(proc.returncode == 0 and "already installed" in proc.stdout, "upgrade is a no-op")
+        venvs = sorted(home.glob("venv-*"))
+        proc = run(wrapper("--upgrade", "--force", "--wheel", str(staged / wheel.name), *where))
+        after = sorted(home.glob("venv-*"))
+        check(proc.returncode == 0 and len(after) == 1 and after != venvs, "forced reinstall")
+
+        proc = run(wrapper("--uninstall", *where))
+        check(proc.returncode == 0, "uninstall")
+        check(not home.exists() and not launcher.exists(), "no files or launcher left")
+        if WINDOWS:
+            check(not in_user_path(bin_dir), "launcher folder removed from the user PATH")
+            check(user_path() == before, "user PATH restored exactly")
+
+        if network:
+            net = ["--home", str(tmp / "net"), "--bin-dir", str(tmp / "netbin"), "--no-modify-path"]
+            proc = run(wrapper(*net))
+            check(proc.returncode == 0, "install the latest GitHub Release")
+            netlauncher = tmp / "netbin" / launcher.name
+            proc = run([str(netlauncher), "--version"])
+            check(proc.stdout.startswith("codepicture "), "release launcher runs")
+            proc = run(wrapper("--upgrade", *net))
+            check(proc.returncode == 0, "upgrade from GitHub is a no-op on the latest release")
+            proc = run(wrapper("--uninstall", *net))
+            check(proc.returncode == 0 and not (tmp / "net").exists(), "release uninstalled")
+    print("installer end-to-end: all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

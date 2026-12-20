@@ -4,8 +4,8 @@ Modelled on Prompt-suite's pipeline and trimmed to one package. Everything runs 
 `.github/workflows/ci.yml`; `release.yml` is called from it.
 
 ```
-pull request:  test (matrix) | lint | security | release-dry-run  ->  validate
-push to main:  test (matrix) | lint | security                    ->  validate  ->  release  ->  pages
+pull request:  test (matrix) | installer (matrix) | lint | security | release-dry-run  ->  validate
+push to main:  test (matrix) | installer (matrix) | lint | security                    ->  validate  ->  release  ->  pages
 ```
 
 ## Jobs
@@ -13,6 +13,7 @@ push to main:  test (matrix) | lint | security                    ->  validate  
 | Job | What it checks | Blocking |
 |---|---|---|
 | `test` | `pytest` with line + branch coverage (`fail_under` in `pyproject.toml`). Ubuntu, macOS, Windows on Python 3.11 and 3.14; Ubuntu also on 3.12 and 3.13. | Yes |
+| `installer` | `tests/e2e_install.py` on Ubuntu, macOS, Windows (Python 3.11, 3.14): builds the wheel, installs it through `install.sh` / `install.ps1`, runs the launcher, upgrades, uninstalls (incl. the Windows PATH entry), then installs and removes the latest GitHub Release | Yes |
 | `lint` | `ruff check`, `ruff format --check`, `mypy` (strict, `src` and `tests`) | Yes |
 | `security` | Workflow guard, red-flag scan, guard tests (see below) | Yes |
 | `security` | bandit, pip-audit, Semgrep (local rules only) | Advisory |
@@ -39,7 +40,7 @@ python3 -I -m unittest discover -s .github/scripts -p 'test_*.py'
 | `__version__` on main | Result |
 |---|---|
 | `X.Y.Z.devN` | No release (development) |
-| `X.Y.Z`, no `vX.Y.Z` tag yet | Tag `vX.Y.Z` on the merge commit, GitHub Release with the wheel, sdist and `SHA256SUMS`, build-provenance attestation |
+| `X.Y.Z`, no `vX.Y.Z` tag yet | Tag `vX.Y.Z` on the merge commit, GitHub Release with the wheel, sdist, `install.py`/`install.sh`/`install.ps1` and `SHA256SUMS`, build-provenance attestation |
 | `X.Y.Z`, already tagged | Nothing to release |
 
 A release PR bumps `__version__` and adds a `## X.Y.Z` section to `CHANGELOG.md` (the plan

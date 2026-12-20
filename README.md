@@ -30,7 +30,7 @@ CodePicture turns a pull request into a diagram that shows which functions it ad
 changes, or deletes, who calls them, and what they call. The goal is to answer
 "what does this change touch?" in seconds instead of minutes of scrolling.
 
-> **Status:** milestones 1 to 3 have shipped: the `codepicture` CLI (`diff`, `map`,
+> **Status:** milestones 1 to 6 are released: the `codepicture` CLI (`diff`, `map`,
 > working-tree view, Mermaid and zoomable HTML, edge labels, `help`), the installer for macOS,
 > Linux and Windows, automatic releases, the `/code-picture` command for Claude Code, GitHub
 > Copilot, Gemini CLI and Google Antigravity, the GitHub Action, Java (milestone 4), C#
@@ -166,7 +166,7 @@ Seven milestones, each built and reviewed in its own implementation PR
 the automatic release flow ([docs/ci.md](docs/ci.md)), so the ADRs' `v0.x` labels map to
 these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, v0.7 = 7.
 
-### Milestone 1: CLI (shipped)
+### Milestone 1: CLI
 
 1. **Diff overlay** (`codepicture diff`): changed, added, and deleted functions plus one hop
    of callers and callees, between two refs.
@@ -194,7 +194,7 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
   [ADR 0008](docs/adr/0008-code-picture-for-gemini-and-antigravity.md)).
 - `codepicture install-skill` installs it for one or all.
 
-### Milestone 3: GitHub Action (shipped)
+### Milestone 3: GitHub Action
 
 - `--format comment` (sticky PR comment Markdown, always `clean`) plus `--artifact-url`.
 - Example workflow that posts one sticky comment per PR and uploads the HTML artifact.
@@ -202,7 +202,7 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 - Also in this timeframe: a refactor PR that puts Python behind a language-neutral
   `LanguageParser` interface, with no output change.
 
-### Milestones 4 to 6: Java, C# and Rust (shipped)
+### Milestones 4 to 6: Java, C# and Rust
 
 One milestone and one PR per language, in priority order: **Java, C#, Rust**. See [ADR 0005](docs/adr/0005-java-csharp-rust-support.md).
 
@@ -216,7 +216,7 @@ One milestone and one PR per language, in priority order: **Java, C#, Rust**. Se
   Unknown receivers fall back to dashed "likely" edges, and the rest are counted.
 - Files whose extra is not installed are skipped with a footer hint, not an error.
 
-**Java (shipped):**
+**Java:**
 
 ```bash
 python3 -I install.py --extras java       # or: pip install "codepicture[java]" (pinned)
@@ -234,7 +234,7 @@ codepicture diff . --head WORKTREE         # .java and .py changes in one pictur
 - Default excludes: `**/target/`, `**/build/`, `**/bin/`. Files with syntax errors are
   skipped and named in the footer.
 
-**C# (shipped):** `pip install "codepicture[csharp]"`. Same rules as Java, plus:
+**C#:** `pip install "codepicture[csharp]"`. Same rules as Java, plus:
 
 - Boxes are files named `<namespace>.<FileName>`; ids are `Acme.Billing.Invoice.Total`.
   Block and file-scoped namespaces, several per file.
@@ -245,7 +245,7 @@ codepicture diff . --head WORKTREE         # .java and .py changes in one pictur
 - Field, property and event initialisers map to their type.
 - Default excludes: `**/bin/`, `**/obj/`, `*.Designer.cs`, `*.g.cs`, `*.g.i.cs`, `*.generated.cs`.
 
-**Rust (shipped):** `pip install "codepicture[rust]"`.
+**Rust:** `pip install "codepicture[rust]"`.
 
 - Boxes are files named by module path: `src/billing/invoice.rs` is `crate::billing::invoice`
   (`mod.rs`, `lib.rs` and `main.rs` name their folder or crate). A crate whose `src/` is not at
@@ -339,9 +339,9 @@ flowchart LR
 
 | Format | Release | How |
 |--------|---------|-----|
-| Mermaid (`.mmd` / Markdown) | Shipped | Pure Python. Renders natively on GitHub ([docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)). |
-| HTML | Shipped | Zoomable (buttons, wheel, pinch, keys, fit, node search). Self-contained page with a **bundled, pinned mermaid.js** (MIT, a few MB) so it works offline and with no CDN. The Python code stays dependency-free; the JS ships as package data. |
-| SVG, PNG, PDF | Milestone 7 | `codepicture[render]` plus Node and mermaid-cli (headless Chromium), called as a subprocess. SVG zooms without blur in any viewer; PNG renders at 3x so viewer zoom stays readable. |
+| Mermaid (`.mmd` / Markdown) | Available | Pure Python. Renders natively on GitHub ([docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)). |
+| HTML | Available | Zoomable (buttons, wheel, pinch, keys, fit, node search). Self-contained page with a **bundled, pinned mermaid.js** (MIT, a few MB) so it works offline and with no CDN. The Python code stays dependency-free; the JS ships as package data. |
+| SVG, PNG, PDF | Planned (milestone 7) | `codepicture[render]` plus Node and mermaid-cli (headless Chromium), called as a subprocess. SVG zooms without blur in any viewer; PNG renders at 3x so viewer zoom stays readable. |
 
 | Style | Effect |
 |-------|--------|

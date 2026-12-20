@@ -6,8 +6,8 @@ from codepicture import git
 from codepicture.config import Config
 from codepicture.denylist import build_denylist
 from codepicture.diff_mapper import build_diff_graph
+from codepicture.graph import build_graph
 from codepicture.models import Graph, View
-from codepicture.resolver import build_graph
 from codepicture.selector import select_diff, select_map
 
 

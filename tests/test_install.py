@@ -157,10 +157,13 @@ def test_path_helpers() -> None:
     value = "C:/Tools;;C:/Users/me/codepicture/bin/"
     assert install.path_contains(value, d, ";")
     assert install.path_add(value, d, ";") == value
-    assert install.path_remove(value, d, ";") == "C:/Tools"
-    assert install.path_add("C:/Tools;", d, ";") == f"C:/Tools;{d}"
-    assert install.path_add("", d, ";") == str(d)
+    assert install.path_remove(value, d, ";") == "C:/Tools;"
     assert not install.path_contains("", d, ";")
+    for original in ["", "C:/Tools", "C:/Tools;", "C:/A;;%USERPROFILE%/b;", ";C:/A"]:
+        added = install.path_add(original, d, ";")
+        assert install.path_contains(added, d, ";")
+        assert added.startswith(original)
+        assert install.path_remove(added, d, ";") == original
 
 
 def test_base_user_path_is_abstract() -> None:

@@ -113,7 +113,8 @@ def main() -> int:
         check(not home.exists() and not launcher.exists(), "no files or launcher left")
         if WINDOWS:
             check(not in_user_path(bin_dir), "launcher folder removed from the user PATH")
-            check(user_path() == before, "user PATH restored exactly")
+            now = user_path()
+            check(now == before, f"user PATH restored exactly ({before!r} -> {now!r})")
 
         if network:
             net = ["--home", str(tmp / "net"), "--bin-dir", str(tmp / "netbin"), "--no-modify-path"]

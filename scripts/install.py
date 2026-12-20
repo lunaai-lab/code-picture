@@ -149,15 +149,22 @@ def path_contains(value: str, directory: Path, sep: str = os.pathsep) -> bool:
 
 
 def path_add(value: str, directory: Path, sep: str = os.pathsep) -> str:
+    """Append directory and leave the rest of the value exactly as it was.
+
+    A trailing separator is kept after the new entry, so path_remove restores the original
+    value byte for byte.
+    """
     if path_contains(value, directory, sep):
         return value
-    parts = [p for p in value.split(sep) if p]
-    return sep.join([*parts, str(directory)])
+    if value.endswith(sep):
+        return f"{value}{directory}{sep}"
+    return f"{value}{sep}{directory}" if value else str(directory)
 
 
 def path_remove(value: str, directory: Path, sep: str = os.pathsep) -> str:
+    """Drop the entries equal to directory; every other entry, empty ones too, stays."""
     want = _norm(str(directory))
-    return sep.join(p for p in value.split(sep) if p and _norm(p) != want)
+    return sep.join(p for p in value.split(sep) if not p or _norm(p) != want)
 
 
 class UserPath:

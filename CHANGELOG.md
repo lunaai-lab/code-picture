@@ -8,6 +8,16 @@ when one exists for that version.
 
 ## Unreleased
 
+- `/code-picture` command for Claude Code, GitHub Copilot CLI and VS Code Copilot Chat: one
+  shared agent skill (ADR 0006) that runs `codepicture diff . --head WORKTREE` and shows the
+  Mermaid diagram, a short impact summary and the HTML path. `codepicture install-skill
+  [--agent claude|copilot|all] [--scope user|project] [--force]` installs it; this repo
+  dogfoods it in `.claude/skills/code-picture/`.
+- Several `--format`s without `--out` now write to a new temp folder (and print the Mermaid
+  on stdout) instead of failing with "needs --out".
+- When files are written, stderr adds an impact summary: changed, added and deleted
+  functions, affected callers, callees, and unchanged callers of deleted code.
+
 - Project site and README stay current after each release without commits: the Pages job
   fills in the latest version, release date, download links and a What's new chapter
   (curated in `docs/whats-new.md`, else written from the release's commit titles), and the

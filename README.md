@@ -16,7 +16,8 @@ CodePicture turns a pull request into a diagram that shows which functions it ad
 changes, or deletes, who calls them, and what they call. The goal is to answer
 "what does this change touch?" in seconds instead of minutes of scrolling.
 
-> **Status:** the `codepicture` CLI (milestone 1, first released as v0.1.0) is implemented.
+> **Status:** the `codepicture` CLI (milestone 1, first released as v0.1.0) and the
+> `/code-picture` command (milestone 2) are implemented.
 > Every validated merge to `main` ships a release; milestones below are named by feature,
 > not by version number. Key decisions are recorded in
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
@@ -35,6 +36,7 @@ codepicture diff . --head WORKTREE --open          # your uncommitted work, in t
 codepicture diff . --base main --head HEAD         # Mermaid on stdout
 codepicture diff . --out build/picture             # diff.mmd + diff.html (config formats)
 codepicture map . --format html --out build/map    # module map
+codepicture install-skill                          # adds /code-picture to Claude Code and Copilot
 codepicture help                                   # version, commands and their usage
 ```
 
@@ -43,7 +45,10 @@ takes `--upgrade` and `--uninstall`; `pip install codepicture-X.Y.Z-py3-none-any
 environment of your own works too. Details: [docs/install.md](docs/install.md).
 
 Without `--out`, one format goes to stdout (Mermaid unless `--format` says otherwise).
-`--open` without `--out` writes to a new temp folder. Exit codes: `0` ok, `1` git error,
+Several formats, or `--open`, without `--out` go to a new temp folder, and the Mermaid also
+goes to stdout. Whenever files are written, stderr lists them with an impact summary: what
+changed, added or was deleted, the affected callers, what the changes call, and unchanged
+callers of deleted code. Exit codes: `0` ok, `1` git error,
 `2` usage or config error.
 
 ## Problem
@@ -93,7 +98,7 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 4. **Outputs:** Mermaid and zoomable, offline HTML (`--open` opens it in the browser).
 5. **Styles:** `clean` and `sketch`.
 
-### Milestone 2: `/code-picture` command for Claude Code and GitHub Copilot
+### Milestone 2: `/code-picture` command for Claude Code and GitHub Copilot (shipped)
 
 - One thin agent skill, `/code-picture [flags]`, that runs the CLI on the working tree,
   shows the Mermaid and a short summary in chat, and writes (or `--open`s) the HTML.
@@ -288,8 +293,10 @@ Install it with `codepicture install-skill`:
 | `codepicture install-skill --scope project` | `<repo>/.claude/skills/`, shared with the team; Copilot reads it too |
 
 It passes its arguments to `codepicture diff . --head WORKTREE`, writes output to a temp
-folder (never into the repo), then shows the Mermaid diagram, a short summary, and the HTML
-path. It only runs `codepicture`, and only when the user types the command. Claude Code runs it
+folder (never into the repo), then shows the Mermaid diagram, a short summary (what changed,
+which callers it affects, and any unchanged code that still calls something deleted), and the
+HTML path. `install-skill` refuses to overwrite a skill file that differs from the installed
+version's copy (for example after an upgrade or a local edit) unless you pass `--force`. It only runs `codepicture`, and only when the user types the command. Claude Code runs it
 without asking; Copilot asks before each run unless you allow it, for example
 `copilot --allow-tool='shell(codepicture:*)'`. See
 [ADR 0003](docs/adr/0003-local-worktree-and-claude-code-command.md) and
@@ -377,7 +384,7 @@ flow gives its merge.
 
 1. **CLI (shipped, v0.1.0):** `diff` and `map` CLI, working-tree view, Mermaid and zoomable
    HTML, `clean` and `sketch`.
-2. **`/code-picture` command:** for Claude Code and GitHub Copilot, and `install-skill`.
+2. **`/code-picture` command (shipped):** for Claude Code and GitHub Copilot, and `install-skill`.
 3. **GitHub Action:** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
 4. **Pilot review:** after 10 to 20 PRs with the Action, decide based on feedback.
 5. **Java** through `codepicture[java]`.

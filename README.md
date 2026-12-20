@@ -45,8 +45,12 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 
 ## Quick start
 
+Download `codepicture-X.Y.Z.zip` (or `.tar.gz`) from the
+[latest release](https://github.com/lunaai-lab/code-picture/releases/latest), unpack it, and
+in the `codepicture-X.Y.Z/` folder run:
+
 ```bash
-python3 -I install.py                              # from the latest release; see docs/install.md
+python3 -I install.py                              # py -3 -I install.py on Windows
 codepicture diff . --head WORKTREE --open          # your uncommitted work, in the browser
 codepicture diff . --base main --head HEAD         # Mermaid on stdout
 codepicture diff . --out build/picture             # diff.mmd + diff.html (config formats)
@@ -55,12 +59,49 @@ codepicture help                                   # version, commands and their
 ```
 
 `install.py` puts a `codepicture` launcher on your PATH (macOS, Linux, Windows) and also
-takes `--upgrade` and `--uninstall`; `pip install codepicture-X.Y.Z-py3-none-any.whl` into an
-environment of your own works too. Details: [docs/install.md](docs/install.md).
+takes `--upgrade` (downloads the latest release) and `--uninstall`. The archive also holds the
+wheel, so `pip install codepicture-X.Y.Z-py3-none-any.whl` into an environment of your own
+works too. The `README.md` in the archive covers install, use, upgrade, uninstall and known
+issues. Details: [docs/install.md](docs/install.md).
 
 Without `--out`, one format goes to stdout (Mermaid unless `--format` says otherwise).
 `--open` without `--out` writes to a new temp folder. Exit codes: `0` ok, `1` git error,
 `2` usage or config error.
+
+## Known issues and limitations
+
+Copied into every release archive's `README.md` and shown on the
+[project site](https://lunaai-lab.github.io/code-picture/#known-issues) for the latest
+release. Report bugs in [GitHub issues](https://github.com/lunaai-lab/code-picture/issues).
+
+<!-- known-issues:start -->
+- **Python only.** Java, C# and Rust are planned. The `/code-picture` command, the GitHub
+  Action and SVG, PNG and PDF output are not released yet.
+- **Static analysis, so some calls are missing.** Calls through `getattr`, decorators that
+  replace functions, monkey-patching and other dynamic dispatch are not drawn. They are
+  counted in the "unresolved" footer, so a short caller list is not proof that nothing else
+  calls a function.
+- **Dashed "likely" edges can be wrong.** A method call on an object of unknown type is
+  linked to the only method with that name in the repo, which may belong to another class.
+- **Return types marked `~` are guessed** from `return` statements, not checked.
+- **Files your Python cannot parse are skipped** (syntax errors, or syntax newer than the
+  Python that runs `codepicture`). They are named in the footer. Install with the newest
+  Python your code needs.
+- **Heavily edited renames and moves** show as a delete plus an add.
+- **Large changes are capped** at 40 nodes (`--max-nodes`). The rest collapse into module
+  boxes plus an overflow table.
+- **Editing files during a `--head WORKTREE` run** can give a mixed picture. Runs take
+  seconds; run it again.
+- **HTML files are a few MB**, because each one bundles Mermaid to work offline. Very large
+  graphs can take a while to lay out in the browser.
+- **GitHub may draw a `.mmd` file slightly differently**, because it uses its own Mermaid
+  version.
+- **Installer:** the python.org Python on macOS may lack CA certificates for the download
+  (run "Install Certificates.command" from its Applications folder). On macOS and Linux, add
+  `~/.local/bin` to `PATH` if the installer says so. On Windows, open a new terminal after
+  installing so the new `PATH` applies, and note that the `.cmd` launcher expands `%VAR%` in
+  arguments.
+<!-- known-issues:end -->
 
 ## Problem
 

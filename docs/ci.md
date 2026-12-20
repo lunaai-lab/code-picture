@@ -53,9 +53,13 @@ bumps a version by hand.
 3. On `main` the job creates the tag `vX.Y.Z` on the validated commit right away. If GitHub
    has reserved that name (a deleted immutable release), it takes the next patch.
 4. The `release` job stamps the version into `src/codepicture/__init__.py` **in the build
-   tree only**, builds the wheel and sdist, and publishes the GitHub Release with the wheel,
-   sdist, `install.py`/`install.sh`/`install.ps1` and `SHA256SUMS`, plus a build-provenance
-   attestation. If publishing fails, the unused tag is deleted so a re-run can retry.
+   tree only**, builds the wheel and sdist, and packs them with the install scripts, a
+   README (install, use, upgrade, uninstall, known issues) and an inner `SHA256SUMS` into
+   `codepicture-X.Y.Z.zip` and `.tar.gz` (`.github/scripts/make_bundle.py`, reproducible).
+   It installs from each unpacked archive as a smoke test, then publishes the GitHub Release
+   with exactly three assets: the `.zip`, the `.tar.gz` and `SHA256SUMS`, plus a
+   build-provenance attestation. If publishing fails, the unused tag is deleted so a re-run
+   can retry.
 
 On pull requests, `release-dry-run` runs the same plan and build without tagging and keeps
 the assets as a workflow artifact, so the PR shows which version its merge would release.
@@ -108,11 +112,15 @@ Mirrors Prompt-suite: nothing commits back to `main` after a release, so there i
 release loop and the `validate` ruleset needs no bypass. Instead:
 
 - **Site:** the `pages` job runs after `release` on every push to `main`. It downloads the
-  latest release's wheel, sdist, installers and `SHA256SUMS` into `downloads/` (checked
-  against `SHA256SUMS`), writes `downloads/latest.json` and `badges/release.json`, and runs
+  latest release's `.zip`, `.tar.gz` and `SHA256SUMS` into `downloads/` (checked against
+  `SHA256SUMS`), writes `downloads/latest.json` and `badges/release.json`, and runs
   `.github/scripts/render-site.py`, which fills `{{VERSION}}`, `{{RELEASE_DATE}}`,
-  `{{SITE_UPDATED}}` and `{{WHATS_NEW}}`. `check_site.py --rendered` then fails the deploy
-  if anything is left unfilled.
+  `{{SITE_UPDATED}}`, `{{WHATS_NEW}}` and `{{KNOWN_ISSUES}}`. `check_site.py --rendered` then
+  fails the deploy if anything is left unfilled. The release must have the archives, so a
+  `[skip release]` merge right after a pre-archive release (v0.2.1 or older) cannot deploy.
+- **Known issues:** one list, in the repository README between the `known-issues` markers.
+  The release copies it into the archive's `README.md`; the site shows the list from that
+  archive as a collapsed "Known issues and limitations" subchapter under What's new.
 - **What's new:** the newest five releases. A curated section in `docs/whats-new.md` wins;
   otherwise the entry is written from the release's commit titles (`feat:`/`fix:`, or
   titles starting with "Add ..." / "Fix ..."), or "Under-the-hood improvements".
@@ -121,6 +129,6 @@ release loop and the `validate` ruleset needs no bypass. Instead:
 - **Roadmap and feature tags** (Shipped / Planned) are edited by hand in the PR that ships
   the feature, like the rest of the page.
 
-`check_site.py` (security job) allows only those four placeholders in `docs/`. The `pages`
+`check_site.py` (security job) allows only those five placeholders in `docs/`. The `pages`
 job publishes `index.html`, `logo.svg`, `downloads/`, `badges/` and `site-metadata.json`;
 ADRs and other docs stay in the repo and the page links to them on GitHub.

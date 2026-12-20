@@ -1,4 +1,4 @@
-"""`codepicture install-skill`: copy the `/code-picture` agent skill into place (ADR 0006)."""
+"""`codepicture install-skill`: install the `/code-picture` agent skill (ADR 0006, ADR 0008)."""
 
 from __future__ import annotations
 
@@ -6,12 +6,22 @@ from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 
-AGENTS = ("claude", "copilot", "all")
+AGENTS = ("claude", "copilot", "gemini", "antigravity", "all")
 SCOPES = ("user", "project")
 SKILL_NAME = "code-picture"
 
-_USER_DIRS = {"claude": (".claude", "skills"), "copilot": (".copilot", "skills")}
-_PROJECT_DIRS = {"claude": (".claude", "skills"), "copilot": (".github", "skills")}
+_USER_DIRS: dict[str, tuple[str, ...]] = {
+    "claude": (".claude", "skills"),
+    "copilot": (".copilot", "skills"),
+    "gemini": (".gemini", "skills"),
+    "antigravity": (".gemini", "config", "skills"),
+}
+_PROJECT_DIRS: dict[str, tuple[str, ...]] = {
+    "claude": (".claude", "skills"),
+    "copilot": (".github", "skills"),
+    "gemini": (".gemini", "skills"),
+    "antigravity": (".agents", "skills"),
+}
 
 
 class SkillError(Exception):
@@ -34,16 +44,18 @@ def targets(agent: str, scope: str, *, home: Path, project_root: Path | None) ->
     """Where `install-skill` writes for one `--agent` and `--scope`."""
     if agent not in AGENTS:
         raise SkillError(f"unknown agent {agent!r}; choose from {', '.join(AGENTS)}")
+    agents: tuple[str, ...]
     if scope == "user":
         base, dirs = home, _USER_DIRS
-        agents = ("claude", "copilot") if agent == "all" else (agent,)
+        agents = tuple(_USER_DIRS) if agent == "all" else (agent,)
     elif scope == "project":
         if project_root is None:
             raise SkillError("--scope project needs a git repository")
-        # One copy for `all`: Claude Code and Copilot both read .claude/skills, and two copies
-        # could list /code-picture twice in Copilot CLI (ADR 0006, Decision 4).
+        # Two copies for `all`: `.claude/skills` covers Claude Code and Copilot, while
+        # `.agents/skills` covers Antigravity and Gemini CLI without adding redundant
+        # `.github/skills` or `.gemini/skills` copies (ADR 0006, ADR 0008).
         base, dirs = project_root, _PROJECT_DIRS
-        agents = ("claude",) if agent == "all" else (agent,)
+        agents = ("claude", "antigravity") if agent == "all" else (agent,)
     else:
         raise SkillError(f"unknown scope {scope!r}; choose from {', '.join(SCOPES)}")
     return [base.joinpath(*dirs[name], SKILL_NAME, "SKILL.md") for name in agents]

@@ -8,11 +8,17 @@ when one exists for that version.
 
 ## Unreleased
 
+- Project site and README stay current after each release without commits: the Pages job
+  fills in the latest version, release date, download links and a What's new chapter
+  (curated in `docs/whats-new.md`, else written from the release's commit titles), and the
+  README shows a live latest-release badge.
+
+## 0.2.0
+
 - Releases: every validated merge to `main` now ships a GitHub Release, as in Prompt-suite.
   The version is worked out from the commit titles since the last tag (`feat!:` or
   `BREAKING CHANGE:` major, `feat:` or an "Add ..." title minor, anything else patch);
   `__version__` no longer needs a manual bump.
-
 - Installer for macOS, Linux and Windows: `install.py` (with `install.sh` and `install.ps1`
   wrappers) installs the latest release into a private venv with a `codepicture` launcher,
   checks the wheel against `SHA256SUMS`, and takes `--upgrade` and `--uninstall`. The scripts

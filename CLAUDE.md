@@ -77,8 +77,11 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   `src/codepicture/render/html.py`. Upgrade only via `scripts/update_mermaid.py` (see its docstring).
 - **Workflows**: every action pinned to a full commit SHA, no `pull_request_target`, top-level
   `permissions:`, `persist-credentials: false` on every checkout (enforced by `check_workflows.py`).
-- **`docs/` is the GitHub Pages site**: no remote scripts/styles/images, all anchors must resolve,
-  no `{{...}}` placeholders (`check_site.py`).
+- **`docs/` is the GitHub Pages site**: no remote scripts/styles/images, all anchors must resolve
+  (`check_site.py`). The `pages` job renders it from the latest release at deploy time
+  (`render-site.py`): only `{{VERSION}}`, `{{RELEASE_DATE}}`, `{{SITE_UPDATED}}` and
+  `{{WHATS_NEW}}` placeholders are allowed. Never hard-code a version in `docs/index.html` or
+  README; add a curated entry to `docs/whats-new.md` for user-visible changes.
 - Tests build synthetic git repos via the `repo` fixture in `tests/conftest.py`
   (`GIT_CEILING_DIRECTORIES` isolates them). CI runs on Ubuntu/macOS/Windows, so keep paths
   and line endings portable.

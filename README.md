@@ -1,5 +1,15 @@
 # CodePicture
 
+[![CI](https://github.com/lunaai-lab/code-picture/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lunaai-lab/code-picture/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/endpoint?url=https%3A%2F%2Flunaai-lab.github.io%2Fcode-picture%2Fbadges%2Frelease.json)](https://github.com/lunaai-lab/code-picture/releases/latest)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)](pyproject.toml)
+
+[Project website](https://lunaai-lab.github.io/code-picture/) ·
+[Latest release](https://github.com/lunaai-lab/code-picture/releases/latest) ·
+[What's new](https://lunaai-lab.github.io/code-picture/#whats-new)
+
 Give reviewers a picture of a change before they read the diff.
 
 CodePicture turns a pull request into a diagram that shows which functions it adds,
@@ -20,7 +30,7 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 ## Quick start
 
 ```bash
-python3 -I install.py                              # from the GitHub Release; see docs/install.md
+python3 -I install.py                              # from the latest release; see docs/install.md
 codepicture diff . --head WORKTREE --open          # your uncommitted work, in the browser
 codepicture diff . --base main --head HEAD         # Mermaid on stdout
 codepicture diff . --out build/picture             # diff.mmd + diff.html (config formats)

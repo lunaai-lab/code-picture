@@ -3,19 +3,25 @@
 Fails (exit 1) when a page in SITE_FILES:
   - links to an in-page anchor (`href="#x"`) that has no matching `id`;
   - loads a script, stylesheet, image or frame from another origin (the site is self-contained);
-  - still contains an unfilled `{{PLACEHOLDER}}`.
+  - contains a `{{PLACEHOLDER}}` that render-site.py does not fill (source, docs/), or any
+    `{{PLACEHOLDER}}` at all (`--rendered`, the built site in the pages job).
 
-The pages job in ci.yml publishes exactly SITE_FILES, so keep the two lists in step.
-Run: python3 -I .github/scripts/check_site.py [docs_dir]
+The pages job in ci.yml publishes SITE_FILES (plus the release downloads), so keep the two
+lists in step.
+Run: python3 -I .github/scripts/check_site.py [--rendered] [site_dir]
 """
 
 from __future__ import annotations
 
+import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
 SITE_FILES = ("index.html", "logo.svg")
+# Filled at deploy time by .github/scripts/render-site.py from the latest release.
+TEMPLATE_PLACEHOLDERS = frozenset({"VERSION", "RELEASE_DATE", "SITE_UPDATED", "WHATS_NEW"})
+PLACEHOLDER = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 # Attributes that make the browser fetch a resource (links in <a href> are only navigation).
 LOADING_ATTRS = {
     ("script", "src"),
@@ -56,7 +62,7 @@ def _is_remote(value: str) -> bool:
     return lowered.startswith(("http:", "https:", "//", "data:text/html"))
 
 
-def check_html(name: str, text: str) -> list[str]:
+def check_html(name: str, text: str, rendered: bool = False) -> list[str]:
     collector = _Collector()
     collector.feed(text)
     problems = [
@@ -67,14 +73,19 @@ def check_html(name: str, text: str) -> list[str]:
     problems += [
         f"{name}:{line}: loads a remote resource: {what}" for line, what in collector.external
     ]
+    allowed = frozenset() if rendered else TEMPLATE_PLACEHOLDERS
     for number, line_text in enumerate(text.splitlines(), start=1):
-        if "{{" in line_text and "}}" in line_text:
-            problems.append(f"{name}:{number}: unfilled placeholder")
+        for match in PLACEHOLDER.finditer(line_text):
+            if match.group(1) not in allowed:
+                problems.append(f"{name}:{number}: unfilled placeholder {match.group(0)}")
     return problems
 
 
 def main(argv: list[str]) -> int:
-    root = Path(argv[1]) if len(argv) > 1 else Path("docs")
+    args = argv[1:]
+    rendered = "--rendered" in args
+    args = [a for a in args if a != "--rendered"]
+    root = Path(args[0]) if args else Path("docs")
     problems: list[str] = []
     for name in SITE_FILES:
         path = root / name
@@ -82,7 +93,8 @@ def main(argv: list[str]) -> int:
             problems.append(f"{path.as_posix()}: missing")
             continue
         if name.endswith(".html"):
-            problems.extend(check_html(path.as_posix(), path.read_text(encoding="utf-8")))
+            text = path.read_text(encoding="utf-8")
+            problems.extend(check_html(path.as_posix(), text, rendered))
     for problem in problems:
         print(problem)
     print(f"checked {len(SITE_FILES)} site file(s): {len(problems)} problem(s)")

@@ -1,0 +1,25 @@
+# What's new (user-facing summary)
+
+Curated for the project site (same format as Prompt-suite's). One section per release,
+newest first, with only changes users notice: skip CI, tests, refactors and internal chores.
+Headings are `## <version> - <date>` with optional `### Added`, `### Changed`, `### Fixed`.
+The site build shows the newest few releases up to the one being deployed. Every release
+gets an entry: a curated section here wins; otherwise the build writes one from the
+release's commit titles (`feat:`/`fix:`, or titles starting with "Add ..." / "Fix ..."),
+or "Under-the-hood improvements" when there are none. Add a curated section when the
+commit titles are not clear to a user. Technical detail stays in `CHANGELOG.md`.
+
+## 0.2.0 - 2026-12-20
+
+### Added
+
+- **One-line install for macOS, Linux and Windows.** Download `install.py` and run `python3 -I install.py`. It installs the latest release into a private environment, checks it against `SHA256SUMS`, and adds a `codepicture` command. `--upgrade` and `--uninstall` do what they say.
+- **`codepicture help`** shows the version, the commands and how to use each one. `-h`, `-help` and `--help` work too.
+- **Edge labels.** Each call arrow shows the arguments at the call and the called function's signature. Turn them off with `--no-edge-labels` or the Labels toggle in the HTML page.
+
+## 0.1.0 - 2026-12-19
+
+### Added
+
+- **First release: the `codepicture` CLI for Python repositories.** `codepicture diff` draws the functions a change adds, changes or deletes, plus their callers and callees. `--head WORKTREE` includes your uncommitted work. `codepicture map` draws the whole repository by module.
+- **Mermaid and an offline, zoomable HTML page**, in `clean` or hand-drawn `sketch` style, with node search and light or dark theme.

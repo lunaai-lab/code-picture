@@ -2127,13 +2127,13 @@
 
   <section id="download" tabindex="-1" class="download-section">
     <h2>Download the latest release</h2>
-    <p>Install for your user on macOS, Linux or Windows (Python 3.11+): download <code>install.py</code> and run <code>python3 -I install.py</code> (<code>py -3 -I install.py</code> on Windows). It fetches the wheel from GitHub Releases, checks it against <code>SHA256SUMS</code> and adds a <code>codepicture</code> command. <code>--upgrade</code> and <code>--uninstall</code> do what they say. <a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/install.md">Install guide</a></p>
+    <p>One archive holds everything: the installer for macOS, Linux and Windows, the wheel, the source, and a <code>README.md</code> on install, use, upgrade, uninstall and known issues. Unpack it and, in the <code>codepicture-{{VERSION}}/</code> folder, run <code>python3 -I install.py</code> (<code>py -3 -I install.py</code> on Windows). Python 3.11+ is all it needs. <a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/install.md">Install guide</a></p>
     <ul class="dl">
-      <li><a class="dl-link" href="downloads/install.py">install.py</a></li>
-      <li><a class="dl-link" href="downloads/codepicture-{{VERSION}}-py3-none-any.whl">codepicture-{{VERSION}}-py3-none-any.whl</a></li>
+      <li><a class="dl-link" href="downloads/codepicture-{{VERSION}}.zip">codepicture-{{VERSION}}.zip</a></li>
+      <li><a class="dl-link" href="downloads/codepicture-{{VERSION}}.tar.gz">codepicture-{{VERSION}}.tar.gz</a></li>
       <li><a class="dl-link" href="downloads/SHA256SUMS">SHA256SUMS</a></li>
     </ul>
-    <p class="note">Current version: {{VERSION}} · Released {{RELEASE_DATE}}. These files are always the latest release. Also on <a href="https://github.com/lunaai-lab/code-picture/releases/latest">GitHub Releases</a>, with <code>install.sh</code>, <code>install.ps1</code> and the source archive.</p>
+    <p class="note">Current version: {{VERSION}} · Released {{RELEASE_DATE}}. These files are always the latest release, also on <a href="https://github.com/lunaai-lab/code-picture/releases/latest">GitHub Releases</a>. Check the archive with <code>sha256sum --check SHA256SUMS</code> (or <code>Get-FileHash</code> on Windows). See the <a href="#known-issues">known issues</a> before you start.</p>
   </section>
 
   <section class="band">
@@ -2340,6 +2340,15 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
       <h2>What's new</h2>
       <div class="whats-new-body">
 {{WHATS_NEW}}
+      </div>
+      <div class="accordion">
+        <details id="known-issues">
+          <summary><span class="summary-title">Known issues and limitations</span><span class="summary-meta">v{{VERSION}}</span></summary>
+          <div class="details-body">
+{{KNOWN_ISSUES}}
+            <p>From the <code>README.md</code> in the v{{VERSION}} archive. Report bugs in <a href="https://github.com/lunaai-lab/code-picture/issues">GitHub issues</a>.</p>
+          </div>
+        </details>
       </div>
     </section>
   </div>

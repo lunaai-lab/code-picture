@@ -8,8 +8,10 @@ DIST_DIR holds the freshly built wheel. The script then, in a throwaway home fol
   2. runs the launcher from a folder that has its own `codepicture` package (must not shadow),
      and draws a map of this repository with it,
   3. checks that --upgrade is a no-op on the same version and --upgrade --force reinstalls,
-  4. with --network: installs the latest GitHub Release into a second home,
-  5. uninstalls both and checks that no files, launcher or PATH entry are left.
+  4. builds a release archive (make_bundle.py), unpacks it and installs from its folder with
+     no arguments: the bundled wheel, checked against the bundled SHA256SUMS, no download,
+  5. with --network: installs the latest GitHub Release into a second home,
+  6. uninstalls them and checks that no files, launcher or PATH entry are left.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,11 +42,11 @@ def run(cmd: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess[
     return proc
 
 
-def wrapper(*args: str) -> list[str]:
+def wrapper(*args: str, folder: Path = SCRIPTS) -> list[str]:
     if WINDOWS:
         ps = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass"]
-        return [*ps, "-File", str(SCRIPTS / "install.ps1"), *args]
-    return ["sh", str(SCRIPTS / "install.sh"), *args]
+        return [*ps, "-File", str(folder / "install.ps1"), *args]
+    return ["sh", str(folder / "install.sh"), *args]
 
 
 def user_path() -> str:
@@ -115,6 +118,35 @@ def main() -> int:
             check(not in_user_path(bin_dir), "launcher folder removed from the user PATH")
             now = user_path()
             check(now == before, f"user PATH restored exactly ({before!r} -> {now!r})")
+
+        archives = tmp / "archives"
+        proc = run(
+            [
+                sys.executable,
+                "-I",
+                str(ROOT / ".github" / "scripts" / "make_bundle.py"),
+                version,
+                str(dist),
+                str(archives),
+                "--no-sdist",
+            ]
+        )
+        check(proc.returncode == 0, "build the release archives")
+        with zipfile.ZipFile(archives / f"codepicture-{version}.zip") as zf:
+            zf.extractall(tmp / "unpacked")
+        bundle = tmp / "unpacked" / f"codepicture-{version}"
+        bundled = ["--home", str(tmp / "bhome"), "--bin-dir", str(tmp / "bbin"), "--no-modify-path"]
+        proc = run(wrapper(*bundled, folder=bundle))
+        check(proc.returncode == 0, "install from the unpacked archive, no arguments")
+        check(
+            f"Installing codepicture {version}" in proc.stdout
+            and "checksum not verified" not in proc.stdout,
+            "bundled wheel installed and checked against the bundled SHA256SUMS",
+        )
+        proc = run([str(tmp / "bbin" / launcher.name), "--version"])
+        check(proc.stdout.strip() == f"codepicture {version}", "bundle launcher runs")
+        proc = run(wrapper("--uninstall", *bundled, folder=bundle))
+        check(proc.returncode == 0 and not (tmp / "bhome").exists(), "bundle install uninstalled")
 
         if network:
             net = ["--home", str(tmp / "net"), "--bin-dir", str(tmp / "netbin"), "--no-modify-path"]

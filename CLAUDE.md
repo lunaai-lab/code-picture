@@ -79,8 +79,8 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   `permissions:`, `persist-credentials: false` on every checkout (enforced by `check_workflows.py`).
 - **`docs/` is the GitHub Pages site**: no remote scripts/styles/images, all anchors must resolve
   (`check_site.py`). The `pages` job renders it from the latest release at deploy time
-  (`render-site.py`): only `{{VERSION}}`, `{{RELEASE_DATE}}`, `{{SITE_UPDATED}}` and
-  `{{WHATS_NEW}}` placeholders are allowed. Never hard-code a version in `docs/index.html` or
+  (`render-site.py`): only `{{VERSION}}`, `{{RELEASE_DATE}}`, `{{SITE_UPDATED}}`,
+  `{{WHATS_NEW}}` and `{{KNOWN_ISSUES}}` placeholders are allowed. Never hard-code a version in `docs/index.html` or
   README; add a curated entry to `docs/whats-new.md` for user-visible changes.
 - Tests build synthetic git repos via the `repo` fixture in `tests/conftest.py`
   (`GIT_CEILING_DIRECTORIES` isolates them). CI runs on Ubuntu/macOS/Windows, so keep paths
@@ -91,8 +91,14 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   `release.yml` stamps `__version__` in the build tree only; don't bump it by hand unless
   forcing a version above the last tag. Add user-visible changes under `## Unreleased` in
   `CHANGELOG.md`. No PyPI. Details: `docs/ci.md`.
+- **Release assets** are only `codepicture-X.Y.Z.zip`, `.tar.gz` and `SHA256SUMS`. The archives
+  (`.github/scripts/make_bundle.py`) hold the wheel, sdist, install scripts, LICENSE, an inner
+  `SHA256SUMS` and a README from `.github/release/BUNDLE_README.md`. **Known issues** live once,
+  between the `known-issues` markers in README.md; the archive README and the site copy them.
+  Keep that list current when you add or fix a limitation.
 - **Installer**: `scripts/install.py` (+ `install.sh`/`install.ps1` wrappers) is stdlib-only and
-  ships as a release asset; it is not part of the package. Private venv per user, launcher runs
+  ships inside the release archives; it is not part of the package. Run from an unpacked
+  archive it installs the bundled wheel; `--upgrade`/`--version` download the release zip. Private venv per user, launcher runs
   `python -I -m codepicture`. Behaviour and safety rules: `docs/install.md`.
 - README documents some not-yet-built features by milestone, not version (e.g. `install-skill`
   / `/code-picture` skill is milestone 2, `--format comment` milestone 3, SVG/PNG/PDF

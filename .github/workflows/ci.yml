@@ -186,7 +186,7 @@ jobs:
       fallback-bump: patch # no Conventional Commits: +1 on the last digit of X.Y.Z
 
   # Publish the project site (docs/index.html + logo.svg, rendered with the latest release's
-  # version, dates, downloads and What's new) after validated main changes.
+  # version, dates, downloads, What's new and known issues) after validated main changes.
   # Also runs on a manual CI run of main. Needs Settings > Pages > Source = "GitHub Actions".
   # Only the files named here are published; ADRs and other docs stay in the repo.
   pages:
@@ -224,18 +224,14 @@ jobs:
           mkdir -p _site/downloads
           # Keep in step with SITE_FILES in .github/scripts/check_site.py.
           cp docs/index.html docs/logo.svg _site/
-          files=("codepicture-${VERSION}-py3-none-any.whl" "codepicture-${VERSION}.tar.gz"
-                 install.py install.sh install.ps1 SHA256SUMS)
+          files=("codepicture-${VERSION}.zip" "codepicture-${VERSION}.tar.gz" SHA256SUMS)
           gh release download "v${VERSION}" --repo "$GITHUB_REPOSITORY" --dir _site/downloads \
             $(printf -- '--pattern %s ' "${files[@]}")
           (cd _site/downloads && sha256sum --strict --check SHA256SUMS)
-          python3 - "$VERSION" > _site/downloads/latest.json <<'PY'
-          import json, sys
-          v = sys.argv[1]
-          files = [f"codepicture-{v}-py3-none-any.whl", f"codepicture-{v}.tar.gz",
-                   "install.py", "install.sh", "install.ps1", "SHA256SUMS"]
-          print(json.dumps({"version": v, "files": files}))
-          PY
+          printf '{"version":"%s","files":["codepicture-%s.zip","codepicture-%s.tar.gz","SHA256SUMS"]}\n' \
+            "$VERSION" "$VERSION" "$VERSION" > _site/downloads/latest.json
+          # Known issues as that release states them: the README inside its archive.
+          python3 -I -m zipfile -e "_site/downloads/codepicture-${VERSION}.zip" "$RUNNER_TEMP/bundle"
           # Shields.io endpoint badge, as in Prompt-suite (README uses it).
           mkdir -p _site/badges
           printf '{"schemaVersion":1,"label":"release","message":"v%s","color":"blue","cacheSeconds":300}\n' \
@@ -254,7 +250,8 @@ jobs:
             exit 1
           fi
           python3 .github/scripts/render-site.py "$VERSION" _site docs/whats-new.md 5 --repo "$GITHUB_REPOSITORY" \
-            --release-published-at "$RELEASE_PUBLISHED_AT" --updated-at "$UPDATED_AT" "${previous[@]}"
+            --release-published-at "$RELEASE_PUBLISHED_AT" --updated-at "$UPDATED_AT" "${previous[@]}" \
+            --known-issues "$RUNNER_TEMP/bundle/codepicture-${VERSION}/README.md"
           python3 -I .github/scripts/check_site.py --rendered _site
           touch _site/.nojekyll
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # actions/configure-pages@v6.0.0

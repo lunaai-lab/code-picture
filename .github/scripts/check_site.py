@@ -20,7 +20,9 @@ from pathlib import Path
 
 SITE_FILES = ("index.html", "logo.svg")
 # Filled at deploy time by .github/scripts/render-site.py from the latest release.
-TEMPLATE_PLACEHOLDERS = frozenset({"VERSION", "RELEASE_DATE", "SITE_UPDATED", "WHATS_NEW"})
+TEMPLATE_PLACEHOLDERS = frozenset(
+    {"VERSION", "RELEASE_DATE", "SITE_UPDATED", "WHATS_NEW", "KNOWN_ISSUES"}
+)
 PLACEHOLDER = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 # Attributes that make the browser fetch a resource (links in <a href> are only navigation).
 LOADING_ATTRS = {

@@ -61,3 +61,20 @@ def test_csharp_missing_extra_hint() -> None:
     lang = CSharpLanguage(loader=missing)
     graph = build_graph(files, exclude=(), src_roots=(), denylist=frozenset(), languages=(lang,))
     assert graph.notes == ["2 C# files skipped: install `codepicture[csharp]`"]
+
+
+def test_rust_missing_extra_hint() -> None:
+    from codepicture.languages.rust import RustLanguage
+
+    def missing() -> object:
+        raise ImportError
+
+    lang = RustLanguage(loader=missing)
+    graph = build_graph(
+        {"src/main.rs": b"fn main() {}\n"},
+        exclude=(),
+        src_roots=(),
+        denylist=frozenset(),
+        languages=(lang,),
+    )
+    assert graph.notes == ["1 Rust file skipped: install `codepicture[rust]`"]

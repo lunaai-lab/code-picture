@@ -13,6 +13,7 @@ commit titles are not clear to a user. Technical detail stays in `CHANGELOG.md`.
 
 ### Added
 
+- **Rust.** Install `codepicture[rust]` for the same pictures in Rust code. A call on a trait with several implementations shows a dashed edge to each one.
 - **C#.** Install `codepicture[csharp]` for the same pictures in C# code, including `partial` classes split across files.
 - **Java.** Install `codepicture[java]` and Java changes get the same pictures as Python: changed methods, their callers and callees, one box per file. Calls are followed through imports, base classes and declared types.
 

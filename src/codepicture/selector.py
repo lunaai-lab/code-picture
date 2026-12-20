@@ -149,6 +149,7 @@ def select_diff(
                 group=symbol.module,
                 status=dg.status.get(sid, ChangeStatus.UNCHANGED),
                 title=f"{symbol.path}:{symbol.start_line}",
+                role=reach[sid].role,
             )
         )
     for module, count in sorted(hidden.items()):

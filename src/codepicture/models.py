@@ -187,6 +187,7 @@ class ViewNode:
     status: ChangeStatus = ChangeStatus.UNCHANGED
     collapsed: int = 0
     title: str = ""
+    role: str = ""  # diff only: "changed", "caller" or "callee"
     # (category, details) pairs in legend order, e.g. (("process", ("git",)),)
     external: tuple[tuple[str, tuple[str, ...]], ...] = ()
 

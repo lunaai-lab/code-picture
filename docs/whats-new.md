@@ -9,6 +9,12 @@ release's commit titles (`feat:`/`fix:`, or titles starting with "Add ..." / "Fi
 or "Under-the-hood improvements" when there are none. Add a curated section when the
 commit titles are not clear to a user. Technical detail stays in `CHANGELOG.md`.
 
+## Unreleased
+
+### Added
+
+- **`/code-picture` in Claude Code and GitHub Copilot.** Run `codepicture install-skill` once, then type `/code-picture` in your agent at any time to see your changes, committed or not, as a picture compared with the default branch, with a short summary of what changed and what it affects. `/code-picture --base HEAD` shows only uncommitted changes; `/code-picture map` draws the whole repo.
+
 ## 0.2.0 - 2026-12-20
 
 ### Added

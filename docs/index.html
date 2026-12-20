@@ -2121,7 +2121,7 @@
         </li>
         <li>
           <a class="map-link" href="#milestone-java">
-            <strong>Java, C#, Rust</strong>
+            <strong>Java shipped · C#, Rust</strong>
             <small>tree-sitter extras</small>
           </a>
         </li>
@@ -2134,7 +2134,7 @@
         <li class="soon">Type-aware calls and per-commit views later.</li>
       </ul>
       <div class="blueprint-foot">
-        <span>CLI, /code-picture and Action shipped, the rest planned</span>
+        <span>CLI, /code-picture, Action and Java shipped, the rest planned</span>
         <span>Python first</span>
       </div>
     </figure>
@@ -2169,7 +2169,8 @@
       <li class="tool-card"><h3>Install, upgrade, uninstall <span class="tag">Shipped</span></h3><p>One installer for macOS, Linux and Windows that checks <code>SHA256SUMS</code>, keeps a private environment and adds a <code>codepicture</code> command. <code>codepicture help</code> lists every command.</p><a class="tool-card-link" href="#download">Download <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3><code>/code-picture</code> command <span class="tag">Shipped</span></h3><p>In Claude Code or GitHub Copilot, <code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes: what changed, which callers it affects, and callers of deleted code.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>GitHub Action <span class="tag">Shipped</span></h3><p>One sticky PR comment per pull request with the diagram, what it affects, an unresolved-call count, a link to the HTML and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Java, C# and Rust <span class="tag">Planned</span></h3><p>The same diagrams for Java, then C#, then Rust, through optional <code>codepicture[java]</code>, <code>[csharp]</code> and <code>[rust]</code> extras built on tree-sitter.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Java <span class="tag">Shipped</span></h3><p>The same diagrams for Java through the optional <code>codepicture[java]</code> extra, built on tree-sitter. Calls resolve through imports, base classes and declared types.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>C# and Rust <span class="tag">Planned</span></h3><p>C#, then Rust, through optional <code>[csharp]</code> and <code>[rust]</code> extras built on tree-sitter.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">Planned</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
     </ul>
   </section>
@@ -2252,7 +2253,7 @@
           <p>After 10 to 20 reviewed PRs, review the 👍 / 👎 reactions and “what was missing?” replies, then continue, change course or stop.</p>
         </li>
         <li id="milestone-java" class="roadmap-item">
-          <h3>Java <span class="tag">Planned</span></h3>
+          <h3>Java <span class="tag">Shipped</span></h3>
           <p>Java diagrams through <code>pip install codepicture[java]</code>, parsed with tree-sitter. Calls resolve through imports, base classes and declared types, and the rest are dashed “likely” edges or counted.</p>
         </li>
         <li id="milestone-csharp" class="roadmap-item">
@@ -2276,7 +2277,7 @@
 
     <section id="interfaces" tabindex="-1" class="doc-section deferred-section">
       <h2>Interfaces</h2>
-      <div class="callout-warn"><p><strong>Available now.</strong> The CLI, the <code>/code-picture</code> command and the GitHub Action work today. Java, C#, Rust and rendered files are planned.</p></div>
+      <div class="callout-warn"><p><strong>Available now.</strong> The CLI, the <code>/code-picture</code> command, the GitHub Action and Java support work today. C#, Rust and rendered files are planned.</p></div>
 
       <h3 id="cli">CLI <span class="tag">Shipped</span></h3>
       <figure class="code-block copyable">
@@ -2354,7 +2355,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
         <li>No runtime dependencies. Other languages and rendering to SVG, PNG and PDF live in optional extras.</li>
         <li>The Action uses <code>pull_request</code> with minimal permissions, never <code>pull_request_target</code>.</li>
         <li>CI pins every GitHub Action to a full commit SHA, hash-locks its tools, and runs a red-flag scan on every change. See <a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/ci.md">CI and releases</a>.</li>
-        <li>v0 targets Luna.AI Lab’s internal Python repositories. Java, C# and Rust follow in later milestones. Fork PRs and public repos are out of scope for now.</li>
+        <li>v0 targets Luna.AI Lab’s internal Python and Java repositories. C# and Rust follow in later milestones. Fork PRs and public repos are out of scope for now.</li>
       </ul>
     </section>
 

@@ -95,9 +95,9 @@ def test_mermaid_sketch_uses_frontmatter() -> None:
 
 
 def test_mermaid_empty_and_ungrouped() -> None:
-    empty = View(kind="diff", title="t", empty_message="No Python functions changed.")
+    empty = View(kind="diff", title="t", empty_message="No functions changed.")
     assert render_mermaid(empty, comments=False) == (
-        'flowchart LR\n  empty["No Python functions changed."]\n'
+        'flowchart LR\n  empty["No functions changed."]\n'
     )
     assert "Nothing to draw." in render_mermaid(View(kind="map", title="t"))
     flat = View(

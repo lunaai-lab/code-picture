@@ -130,3 +130,38 @@ def test_cli_override_is_validated() -> None:
 )
 def test_is_excluded(path: str, patterns: tuple[str, ...], expected: bool) -> None:
     assert is_excluded(path, patterns) is expected
+
+
+def test_codepicture_toml_alone(tmp_path: Path) -> None:
+    (tmp_path / ".codepicture.toml").write_text(
+        'languages = ["java"]\nexclude_defaults = false\nmax_nodes = 12\n', encoding="utf-8"
+    )
+    config = load_config(tmp_path)
+    assert config.languages == ("java",)
+    assert config.exclude_defaults is False
+    assert config.max_nodes == 12
+
+
+def test_codepicture_toml_next_to_pyproject_without_section(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\n', encoding="utf-8")
+    (tmp_path / ".codepicture.toml").write_text("depth = 2\n", encoding="utf-8")
+    assert load_config(tmp_path).depth == 2
+
+
+def test_settings_in_both_files_is_an_error(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text("[tool.codepicture]\ndepth = 1\n", encoding="utf-8")
+    (tmp_path / ".codepicture.toml").write_text("depth = 2\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="keep one"):
+        load_config(tmp_path)
+
+
+def test_bad_codepicture_toml(tmp_path: Path) -> None:
+    (tmp_path / ".codepicture.toml").write_text("depth = \n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="cannot read"):
+        load_config(tmp_path)
+
+
+def test_unknown_language(tmp_path: Path) -> None:
+    (tmp_path / ".codepicture.toml").write_text('languages = ["cobol"]\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match="unknown language 'cobol'"):
+        load_config(tmp_path)

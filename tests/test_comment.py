@@ -85,12 +85,10 @@ def test_comment_in_config_is_skipped_for_worktree_and_map(
 
 
 def test_empty_diff_has_no_diagram(repo: GitRepo) -> None:
-    view = View(
-        kind="diff", title="Diagram for `abc`", empty_message="No Python functions changed."
-    )
+    view = View(kind="diff", title="Diagram for `abc`", empty_message="No functions changed.")
     text = render_comment(view)
     assert "```mermaid" not in text
-    assert "- No Python functions changed." in text
+    assert "- No functions changed." in text
 
 
 def _big_view() -> View:

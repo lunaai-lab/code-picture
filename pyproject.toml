@@ -12,6 +12,11 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = []
 
+# Optional language parsers (ADR 0005). Pins match .github/security/requirements-extras.in.
+[project.optional-dependencies]
+java = ["tree-sitter==0.27.0", "tree-sitter-java==0.23.5"]
+all = ["tree-sitter==0.27.0", "tree-sitter-java==0.23.5"]
+
 [project.scripts]
 codepicture = "codepicture.cli:main"
 
@@ -37,6 +42,10 @@ python_version = "3.11"
 files = ["src", "tests"]
 mypy_path = "src"
 strict = true
+
+[[tool.mypy.overrides]]
+module = ["tree_sitter", "tree_sitter_java"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

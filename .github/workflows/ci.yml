@@ -44,12 +44,32 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install hash-locked test tools
-        run: python -m pip install --require-hashes -r .github/security/requirements-test.txt
+      - name: Install hash-locked test tools and language extras (tree-sitter)
+        run: >-
+          python -m pip install --require-hashes
+          -r .github/security/requirements-test.txt
+          -r .github/security/requirements-extras.txt
       - name: Tests with line and branch coverage (threshold in pyproject.toml)
         # pytest imports from src/ (pythonpath in pyproject.toml); the wheel install is
         # checked in the release build.
         run: python -m pytest --cov --cov-report=term-missing
+
+  test-core:
+    # Core only, no language extras: Java files are skipped with an install hint, not an
+    # error, and nothing imports tree-sitter by accident (ADR 0005, Decision 7).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install hash-locked test tools only
+        run: python -m pip install --require-hashes -r .github/security/requirements-test.txt
+      - name: Tests without extras (extras-only tests skip; no coverage gate)
+        run: python -m pytest -p no:cacheprovider
 
   lint:
     runs-on: ubuntu-latest
@@ -145,7 +165,7 @@ jobs:
   # The gate. Fails if any validation job failed or was cancelled, and on main also if
   # one was skipped, so `release` never runs on partly validated code.
   validate:
-    needs: [test, installer, lint, security, release-dry-run]
+    needs: [test, test-core, installer, lint, security, release-dry-run]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -7,6 +7,7 @@ from codepicture.config import Config
 from codepicture.denylist import build_denylist
 from codepicture.diff_mapper import build_diff_graph
 from codepicture.graph import build_graph
+from codepicture.languages import selected
 from codepicture.models import Graph, View
 from codepicture.selector import select_diff, select_map
 
@@ -17,6 +18,8 @@ def _graph(snapshot: git.Snapshot, config: Config, denylist: frozenset[str]) -> 
         exclude=config.exclude,
         src_roots=config.src_roots,
         denylist=denylist,
+        languages=selected(config.languages),
+        exclude_defaults=config.exclude_defaults,
     )
     graph.skipped = sorted(set(graph.skipped) | set(snapshot.unreadable))
     return graph

@@ -33,7 +33,8 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 > **Status:** milestones 1 to 3 have shipped: the `codepicture` CLI (`diff`, `map`,
 > working-tree view, Mermaid and zoomable HTML, edge labels, `help`), the installer for macOS,
 > Linux and Windows, automatic releases, the `/code-picture` command for Claude Code and
-> GitHub Copilot, and the GitHub Action. Milestones 4 to 7 are planned.
+> GitHub Copilot, the GitHub Action, and Java (milestone 4). C#, Rust and rendered files are
+> planned.
 > Every validated merge to `main` ships a release; milestones below are named by feature,
 > not by version number. Key decisions are recorded in
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
@@ -81,8 +82,15 @@ Copied into every release archive's `README.md` and shown on the
 release. Report bugs in [GitHub issues](https://github.com/lunaai-lab/code-picture/issues).
 
 <!-- known-issues:start -->
-- **Python only.** Java, C# and Rust are planned. SVG, PNG and PDF output are not released
+- **Python and Java only.** C# and Rust are planned. SVG, PNG and PDF output are not released
   yet.
+- **Java needs the `codepicture[java]` extra** (tree-sitter). The installer sets up the core
+  only, so Java files are skipped with a footer hint; install with
+  `pip install "codepicture[java] @ <wheel>"` in an environment of your own for now.
+- **Java resolution is syntax-only.** Calls resolve through imports, base classes and declared
+  types; calls on generic, inferred or chained receivers (`a.b().c()`) become dashed "likely"
+  edges or count as unresolved. Overloads share one node, and overriding methods in
+  subclasses are not drawn.
 - **Static analysis, so some calls are missing.** Calls through `getattr`, decorators that
   replace functions, monkey-patching and other dynamic dispatch are not drawn. They are
   counted in the "unresolved" footer, so a short caller list is not proof that nothing else
@@ -90,6 +98,8 @@ release. Report bugs in [GitHub issues](https://github.com/lunaai-lab/code-pictu
 - **Dashed "likely" edges can be wrong.** A method call on an object of unknown type is
   linked to the only method with that name in the repo, which may belong to another class.
 - **Return types marked `~` are guessed** from `return` statements, not checked.
+- **External interactions are highlighted in Python only.** Java (and later C# and Rust)
+  diagrams do not mark network, process, file or database access yet.
 - **External interactions are matched by library name.** A call on a client object of
   unknown type (`session.get(url)`) is not marked; the call that creates it
   (`requests.Session()`) is. Internal wrapper libraries are not recognised.
@@ -183,7 +193,7 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 - Also in this timeframe: a refactor PR that puts Python behind a language-neutral
   `LanguageParser` interface, with no output change.
 
-### Milestones 4 to 6: Java, C# and Rust (planned)
+### Milestones 4 to 6: Java (shipped), C# and Rust (planned)
 
 One milestone and one PR per language, in priority order: **Java, C#, Rust**. See [ADR 0005](docs/adr/0005-java-csharp-rust-support.md).
 
@@ -195,6 +205,24 @@ One milestone and one PR per language, in priority order: **Java, C#, Rust**. Se
   `var repo = new Repo()` makes `repo.save()` a solid edge). Overloads merge into one node.
   Unknown receivers fall back to dashed "likely" edges, and the rest are counted.
 - Files whose extra is not installed are skipped with a footer hint, not an error.
+
+**Java (shipped):**
+
+```bash
+pip install "codepicture[java]"            # tree-sitter + tree-sitter-java, pinned
+codepicture diff . --head WORKTREE         # .java and .py changes in one picture
+```
+
+- Boxes are files, named `<package>.<FileName>` (`com.acme.billing.Invoice`); nodes use the
+  native name (`com.acme.billing.Invoice.total`) and show as `Invoice.total()`.
+- Resolved: single-type, wildcard and static imports; same-package types; nested and
+  inherited nested types; `this.`, `super.` and bare calls along repo base classes; declared
+  types of parameters, locals, fields, `var x = new T()`, for-each and catch variables;
+  `Type.CONSTANT.m()`; `new T()` (constructor, else the class) and `super(...)`.
+- External (JDK and libraries) calls are not drawn or counted. Calls on lambda parameters
+  and chains are "likely" edges when the method name is unique.
+- Default excludes: `**/target/`, `**/build/`, `**/bin/`. Files with syntax errors are
+  skipped and named in the footer.
 
 ### Milestone 7: rendered files (planned)
 
@@ -402,7 +430,7 @@ without asking; Copilot asks before each run unless you allow it, for example
 
 ### Configuration
 
-`[tool.codepicture]` in `pyproject.toml`, or (from the Java milestone) a root `.codepicture.toml` with the
+`[tool.codepicture]` in `pyproject.toml`, or a root `.codepicture.toml` with the
 same keys and no `tool.` prefix, for repos without a `pyproject.toml`. Having settings in
 both is a config error. CLI flags override either.
 
@@ -419,8 +447,8 @@ base           = ""             # optional default --base; empty = auto-detect d
 untracked      = true           # WORKTREE: include new untracked .py files
 edge_labels    = true           # arguments and callee signature on call edges
 external       = true           # highlight network, process, shell, file, database, env
-languages      = []             # from milestone 4; empty = every installed language
-exclude_defaults = true         # from milestone 4; built-in excludes such as target/, obj/, *.g.cs
+languages      = []             # e.g. ["python", "java"]; empty = every language
+exclude_defaults = true         # built-in excludes per language, such as **/target/ for Java
 ```
 
 ### GitHub Action
@@ -434,8 +462,8 @@ Copy [examples/workflows/codepicture.yml](examples/workflows/codepicture.yml) to
   `codepicture diff --format html` and `--format comment --artifact-url ...`, and uploads both.
   `comment` has `pull-requests: write`, runs no PR code, and only upserts `comment.md` with
   `actions/github-script`. Fork PRs get no comment (their token is read-only).
-- **Trigger:** `pull_request` on every PR that touches Python files, with `paths: ['**.py']`.
-  The Java, C# and Rust releases add `**.java`, `**.cs` and `**.rs`.
+- **Trigger:** `pull_request` on every PR that touches Python or Java files, with
+  `paths: ['**.py', '**.java']`. The C# and Rust releases add `**.cs` and `**.rs`.
   (`*.py` would only match files at the repo root, because `*` does not match `/`.)
 - **Permissions:** `permissions: {}` at the top; `contents: read` for `picture` and
   `pull-requests: write` for `comment` only. Never `pull_request_target`
@@ -496,7 +524,7 @@ flow gives its merge.
 2. **`/code-picture` command (shipped):** for Claude Code and GitHub Copilot, and `install-skill`.
 3. **GitHub Action (shipped):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
 4. **Pilot review (planned):** after 10 to 20 PRs with the Action, decide based on feedback.
-5. **Java (planned)** through `codepicture[java]`.
+5. **Java (shipped)** through `codepicture[java]`.
 6. **C# (planned)** through `codepicture[csharp]`.
 7. **Rust (planned)** through `codepicture[rust]`.
 8. **Rendered files (planned):** SVG, PNG, PDF through `codepicture[render]`.

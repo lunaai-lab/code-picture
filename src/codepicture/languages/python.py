@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Mapping
 
 from codepicture.denylist import build_denylist
 from codepicture.models import ModuleInfo
@@ -15,6 +15,7 @@ class PythonLanguage:
     extensions: tuple[str, ...] = (".py",)
     default_excludes: tuple[str, ...] = ()
     extra: str = ""
+    label: str = "Python"
 
     def available(self) -> bool:
         return True
@@ -23,10 +24,10 @@ class PythonLanguage:
         return build_denylist()
 
     def module_names(
-        self, paths: Iterable[str], src_roots: tuple[str, ...]
+        self, files: Mapping[str, bytes], src_roots: tuple[str, ...]
     ) -> dict[str, tuple[str, bool]]:
         """Dotted module names; a clash (`a.py` vs `a/__init__.py`) falls back to the path."""
-        paths = sorted(paths)
+        paths = sorted(files)
         roots = detect_src_roots(paths, src_roots)
         names: dict[str, tuple[str, bool]] = {}
         used: set[str] = set()

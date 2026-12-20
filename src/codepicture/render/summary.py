@@ -11,9 +11,12 @@ from codepicture.models import ChangeStatus, View
 _LIMIT = 8
 
 
-def _name(label: str, group: str) -> str:
+def _name(label: str, group: str, sid: str = "") -> str:
+    """Fully qualified name: the symbol id when known (`com.acme.Invoice.total()`)."""
     if label == "module-level code":
         return f"{group} (module-level code)"
+    if sid:
+        return f"{sid}()" if label.endswith("()") else sid
     if label.startswith(f"{group}."):
         return label
     return f"{group}.{label}"
@@ -32,11 +35,13 @@ def impact_lines(view: View) -> list[str]:
     if view.empty_message:
         return [view.empty_message]
     entries = [
-        (_name(node.label, node.group), node.status, node.role)
+        (_name(node.label, node.group, node.id), node.status, node.role)
         for node in view.nodes
         if not node.collapsed
     ]
-    entries += [(_name(row.label, row.group), row.status, row.role) for row in view.overflow]
+    entries += [
+        (_name(row.label, row.group, row.id), row.status, row.role) for row in view.overflow
+    ]
     by_status: dict[ChangeStatus, list[str]] = {}
     callers: list[str] = []
     callees: list[str] = []
@@ -78,5 +83,8 @@ def _unchanged_callers_of_deleted(view: View) -> list[str]:
             and source.status is ChangeStatus.UNCHANGED
             and target.status is ChangeStatus.DELETED
         ):
-            pairs.add(f"{_name(source.label, source.group)} -> {_name(target.label, target.group)}")
+            pairs.add(
+                f"{_name(source.label, source.group, source.id)} -> "
+                f"{_name(target.label, target.group, target.id)}"
+            )
     return sorted(pairs)

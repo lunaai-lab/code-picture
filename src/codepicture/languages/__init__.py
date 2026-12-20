@@ -4,7 +4,7 @@ Everything after parsing and resolving (diff mapping, selection, rendering) is
 language-neutral. A language supplies:
 
 - the file extensions it owns and built-in default excludes,
-- module (node-id prefix) names for its files,
+- module (box) names for its files, from their paths and contents,
 - `parse(path, source, module, is_package) -> ModuleInfo | None` (None = skipped file),
 - a call resolver over the parsed modules, and its base denylist for "likely" edges,
 - whether it can run here (`available()`), and the extra that installs it if not.
@@ -12,9 +12,10 @@ language-neutral. A language supplies:
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Mapping
 from typing import Protocol
 
+from codepicture.languages.java import JavaLanguage
 from codepicture.languages.python import PythonLanguage
 from codepicture.models import CallSite, EdgeKind, ExternalUse, ModuleInfo
 
@@ -49,13 +50,14 @@ class LanguageParser(Protocol):
     extensions: tuple[str, ...]
     default_excludes: tuple[str, ...]
     extra: str  # pip extra that installs the parser; "" when built in
+    label: str  # display name, e.g. "Java"
 
     def available(self) -> bool: ...
 
     def base_denylist(self) -> frozenset[str]: ...
 
     def module_names(
-        self, paths: Iterable[str], src_roots: tuple[str, ...]
+        self, files: Mapping[str, bytes], src_roots: tuple[str, ...]
     ) -> dict[str, tuple[str, bool]]: ...
 
     def parse(
@@ -67,7 +69,15 @@ class LanguageParser(Protocol):
     ) -> CallResolver: ...
 
 
-LANGUAGES: tuple[LanguageParser, ...] = (PythonLanguage(),)
+LANGUAGES: tuple[LanguageParser, ...] = (PythonLanguage(), JavaLanguage())
+NAMES: tuple[str, ...] = tuple(lang.name for lang in LANGUAGES)
+
+
+def selected(names: tuple[str, ...]) -> tuple[LanguageParser, ...]:
+    """The registered languages named in config `languages`; all of them when empty."""
+    return tuple(lang for lang in LANGUAGES if not names or lang.name in names)
+
+
 EXTENSIONS: tuple[str, ...] = tuple(ext for lang in LANGUAGES for ext in lang.extensions)
 
 

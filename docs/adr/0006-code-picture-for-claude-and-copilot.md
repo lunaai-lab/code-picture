@@ -1,6 +1,6 @@
 # ADR 0006: `/code-picture` in Claude Code and GitHub Copilot
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-20
 - **Deciders:** Emre
 - **Amends:** [ADR 0003](0003-local-worktree-and-claude-code-command.md) Decision 2

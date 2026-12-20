@@ -62,6 +62,10 @@ uncommitted change**, compared with a base.
 
 ## Decision 2: `/code-picture` Claude Code skill
 
+> **Amended by [ADR 0006](0006-code-picture-for-claude-and-copilot.md):** the same skill also
+> runs in GitHub Copilot. The body drops `$ARGUMENTS`, the file moves to
+> `assets/skill/code-picture/SKILL.md`, and `install-skill` gains `--agent claude|copilot|all`.
+
 Ship a Claude Code **skill** named `code-picture`. Users type `/code-picture [flags]` in
 Claude Code. Skills are the current format for custom commands; a
 `.claude/skills/<name>/SKILL.md` file becomes `/<name>`

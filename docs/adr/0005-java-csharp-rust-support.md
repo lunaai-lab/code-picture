@@ -1,6 +1,6 @@
 # ADR 0005: Java, C# and Rust support
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-20, with the LanguageParser refactor PR)
 - **Date:** 2026-12-19
 - **Deciders:** Emre
 - **Amends:** [ADR 0001](0001-v0-scope-and-architecture.md) (non-goal "languages other than

@@ -45,6 +45,10 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   (`read_commit`), not checkouts, so base and head are both parsed without touching the
   working tree. `WORKTREE` is a pseudo-ref for staged + unstaged + untracked files.
   `default_base` order: config `base`, `origin/HEAD`, `origin/main`, `main`, `origin/master`, `master`.
+- `languages/`: the `LanguageParser` interface (ADR 0005) and registry (`LANGUAGES`,
+  `EXTENSIONS`); `languages/python.py` wraps `parser.py` + `resolver.py`. `graph.py` builds one
+  `Graph` from all languages (per-language default excludes and base denylist; `denylist`
+  arg = extra names). `git.py` lists files by `EXTENSIONS`. New languages plug in here.
 - `parser.py`: `ast` → `ModuleInfo` (symbols, imports, call sites, signatures, inferred returns).
 - `resolver.py`: builds a `Graph`. Imports (incl. relative/aliased/star/re-exports),
   `self`/`cls`/`super()` along repo base classes, `Foo()` → `Foo.__init__`. Unknown-receiver

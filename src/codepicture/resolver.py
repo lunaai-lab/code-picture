@@ -13,23 +13,18 @@ Resolution order for each call site:
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from codepicture.config import is_excluded
 from codepicture.denylist import BUILTIN_NAMES
 from codepicture.models import (
     CallSite,
-    Edge,
     EdgeKind,
     Graph,
     ModuleInfo,
     ReceiverKind,
     SymbolKind,
-    Unresolved,
 )
-from codepicture.parser import detect_src_roots, module_name, parse_module
 
 _MAX_REEXPORT_DEPTH = 5
 
@@ -83,6 +78,15 @@ class Resolver:
             for symbol in info.symbols.values():
                 if symbol.kind is SymbolKind.METHOD:
                     self.methods_by_name.setdefault(symbol.name, []).append(symbol.id)
+
+    def module_of(self, dotted: str) -> str:
+        """The repo module a dotted import name points into, or "" if none."""
+        parts = dotted.split(".")
+        for cut in range(len(parts), 0, -1):
+            prefix = ".".join(parts[:cut])
+            if prefix in self.modules:
+                return prefix
+        return ""
 
     # Name lookup ---------------------------------------------------------------------
 
@@ -256,22 +260,6 @@ class Resolver:
         return Outcome("unresolved", reason=f"dynamic call {call.text}")
 
 
-def _assign_module_names(
-    paths: Iterable[str], roots: tuple[str, ...]
-) -> dict[str, tuple[str, bool]]:
-    names: dict[str, tuple[str, bool]] = {}
-    used: set[str] = set()
-    for path in sorted(paths):
-        name, is_package = module_name(path, roots)
-        if name in used:
-            name = path[: -len(".py")].replace("/", ".")
-            while name in used:
-                name += "_"
-        used.add(name)
-        names[path] = (name, is_package)
-    return names
-
-
 def build_graph(
     files: dict[str, bytes],
     *,
@@ -279,40 +267,7 @@ def build_graph(
     src_roots: tuple[str, ...],
     denylist: frozenset[str],
 ) -> Graph:
-    """Parse and resolve one snapshot (project-relative path to bytes)."""
-    graph = Graph()
-    kept = {path: data for path, data in files.items() if not is_excluded(path, exclude)}
-    roots = detect_src_roots(kept, src_roots)
-    for path, (name, is_package) in _assign_module_names(kept, roots).items():
-        info = parse_module(kept[path], path, name, is_package)
-        if info is None:
-            graph.skipped.append(path)
-            continue
-        graph.modules[name] = info
-        graph.symbols.update(info.symbols)
-    resolver = Resolver(graph.modules, denylist)
-    for info in graph.modules.values():
-        for call in info.calls:
-            outcome = resolver.resolve_call(info, call)
-            if outcome.kind == "edge" and outcome.target != call.caller:
-                edge = Edge(call.caller, outcome.target, outcome.edge)
-                graph.edges[edge] = graph.edges.get(edge, 0) + 1
-                graph.edge_args.setdefault(edge, []).append((call.line, call.args))
-            elif outcome.kind == "unresolved":
-                graph.unresolved.append(Unresolved(call, info.path, outcome.reason))
-        for imported in info.imported_modules:
-            target = _module_of(resolver, imported)
-            if target and target != info.module:
-                graph.module_imports.add((info.module, target))
-    graph.skipped.sort()
-    return graph
+    """Kept for callers of the Python-only API; see `codepicture.graph.build_graph`."""
+    from codepicture.graph import build_graph as build
 
-
-def _module_of(resolver: Resolver, dotted: str) -> str:
-    """The repo module a dotted import name points into, or "" if none."""
-    parts = dotted.split(".")
-    for cut in range(len(parts), 0, -1):
-        prefix = ".".join(parts[:cut])
-        if prefix in resolver.modules:
-            return prefix
-    return ""
+    return build(files, exclude=exclude, src_roots=src_roots, denylist=denylist)

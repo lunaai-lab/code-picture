@@ -117,3 +117,22 @@ def test_csharp_diff_end_to_end(repo: GitRepo, capsys: pytest.CaptureFixture[str
     out = capsys.readouterr().out
     assert '["TaxTable.Rate()"]:::changed' in out
     assert '["Program.Main()"]' in out
+
+
+def test_file_scoped_namespace_line_is_module_level(
+    repo: GitRepo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo.write("src/A.cs", "namespace Old.Name;\n\nclass A { void Go() { } }\n")
+    repo.commit("base")
+    repo.write("src/A.cs", "namespace New.Name;\n\nclass A { void Go() { } }\n")
+    assert main(["diff", str(repo.root), "--head", "WORKTREE", "--base", "HEAD"]) == 0
+    graph = build_graph(
+        {"src/A.cs": b"namespace N;\nclass A { }\n"},
+        exclude=(),
+        src_roots=(),
+        denylist=frozenset(),
+        languages=(CSharpLanguage(),),
+    )
+    module_level = graph.symbols["N.A.<module>"]
+    assert (module_level.start_line, module_level.end_line) == (1, 1)
+    capsys.readouterr()

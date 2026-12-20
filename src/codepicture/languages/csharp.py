@@ -90,16 +90,7 @@ class _Extractor:
         file_level = [c for c in root.named_children if c.type not in _TYPES | _NAMESPACES]
         file_level = [c for c in file_level if c.type != "comment"]
         if file_level:
-            info.symbols[mod_id] = Symbol(
-                mod_id,
-                MODULE_LEVEL_NAME,
-                MODULE_LEVEL_NAME,
-                info.module,
-                info.path,
-                SymbolKind.MODULE_LEVEL,
-                file_level[0].start_point[0] + 1,
-                file_level[-1].end_point[0] + 1,
-            )
+            self._module_level(file_level[0], file_level[-1])
             for child in file_level:
                 own_lines(info, mod_id, child)
         for using in usings:
@@ -107,13 +98,34 @@ class _Extractor:
         self._members(root.named_children, namespace="")
         mark_overloads(info, self.overloads)
 
+    def _module_level(self, first: Any, last: Any) -> None:
+        """The file's module-level node, widened to cover `first`..`last`."""
+        info = self.info
+        mod_id = info.module_level_id
+        start, end = first.start_point[0] + 1, last.end_point[0] + 1
+        existing = info.symbols.get(mod_id)
+        if existing is not None:
+            start, end = min(start, existing.start_line), max(end, existing.end_line)
+        info.symbols[mod_id] = Symbol(
+            mod_id,
+            MODULE_LEVEL_NAME,
+            MODULE_LEVEL_NAME,
+            info.module,
+            info.path,
+            SymbolKind.MODULE_LEVEL,
+            start,
+            end,
+        )
+
     def _members(self, nodes: list[Any], namespace: str) -> None:
         for node in nodes:
             if node.type in _NAMESPACES:
                 name = _type_name(node.child_by_field_name("name"))
                 inner = f"{namespace}.{name}" if namespace else name
                 if node.type == "file_scoped_namespace_declaration":
-                    own_lines(self.info, self.info.module_level_id, node.children[0])
+                    header = node.children[0]
+                    self._module_level(header, header)
+                    own_lines(self.info, self.info.module_level_id, header)
                     self._members(node.named_children, inner)
                     continue
                 body = node.child_by_field_name("body")

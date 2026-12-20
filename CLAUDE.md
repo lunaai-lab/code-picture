@@ -91,5 +91,7 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
 - **Installer**: `scripts/install.py` (+ `install.sh`/`install.ps1` wrappers) is stdlib-only and
   ships as a release asset; it is not part of the package. Private venv per user, launcher runs
   `python -I -m codepicture`. Behaviour and safety rules: `docs/install.md`.
-- README documents some not-yet-built features (e.g. `install-skill` / `/code-picture` skill is
-  v0.2, `--format comment` v0.3, SVG/PNG/PDF v0.4). Check `cli.py` before assuming a flag exists.
+- README documents some not-yet-built features by milestone, not version (e.g. `install-skill`
+  / `/code-picture` skill is milestone 2, `--format comment` milestone 3, SVG/PNG/PDF
+  milestone 7). ADRs' `v0.x` labels map to milestones in order. Check `cli.py` before assuming
+  a flag exists.

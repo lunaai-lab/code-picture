@@ -6,7 +6,9 @@ CodePicture turns a pull request into a diagram that shows which functions it ad
 changes, or deletes, who calls them, and what they call. The goal is to answer
 "what does this change touch?" in seconds instead of minutes of scrolling.
 
-> **Status:** v0.1 (the `codepicture` CLI) is implemented. Key decisions are recorded in
+> **Status:** the `codepicture` CLI (milestone 1, first released as v0.1.0) is implemented.
+> Every validated merge to `main` ships a release; milestones below are named by feature,
+> not by version number. Key decisions are recorded in
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
 > [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md),
 > [docs/adr/0003-local-worktree-and-claude-code-command.md](docs/adr/0003-local-worktree-and-claude-code-command.md) and
@@ -15,7 +17,7 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 > and the build blueprint lives in
 > [docs/plan/v0.1-implementation-plan.md](docs/plan/v0.1-implementation-plan.md).
 
-## Quick start (v0.1)
+## Quick start
 
 ```bash
 python3 -I install.py                              # from the GitHub Release; see docs/install.md
@@ -56,7 +58,7 @@ PRs are out of scope until the internal pilot succeeds.
 
 Qualitative, but captured on purpose:
 
-- The formal pilot starts with the Action in v0.3. Until then, collect informal notes from
+- The formal pilot starts with the GitHub Action (milestone 3). Until then, collect informal notes from
   local `codepicture` and `/code-picture` use.
 - Every diagram comment ends with a prompt: react 👍 / 👎 and reply "what was missing?".
 - After **10 to 20 reviewed PRs** on the pilot repo, review the reactions and replies and
@@ -65,11 +67,13 @@ Qualitative, but captured on purpose:
 
 ## Scope
 
-Seven releases, each built and reviewed in its own implementation PR
+Seven milestones, each built and reviewed in its own implementation PR
 ([ADR 0003](docs/adr/0003-local-worktree-and-claude-code-command.md), Decision 4;
-[ADR 0005](docs/adr/0005-java-csharp-rust-support.md), Decision 2).
+[ADR 0005](docs/adr/0005-java-csharp-rust-support.md), Decision 2). Version numbers come from
+the automatic release flow ([docs/ci.md](docs/ci.md)), so the ADRs' `v0.x` labels map to
+these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, v0.7 = 7.
 
-### v0.1: CLI
+### Milestone 1: CLI (shipped)
 
 1. **Diff overlay** (`codepicture diff`): changed, added, and deleted functions plus one hop
    of callers and callees, between two refs.
@@ -79,7 +83,7 @@ Seven releases, each built and reviewed in its own implementation PR
 4. **Outputs:** Mermaid and zoomable, offline HTML (`--open` opens it in the browser).
 5. **Styles:** `clean` and `sketch`.
 
-### v0.2: `/code-picture` command for Claude Code and GitHub Copilot
+### Milestone 2: `/code-picture` command for Claude Code and GitHub Copilot
 
 - One thin agent skill, `/code-picture [flags]`, that runs the CLI on the working tree,
   shows the Mermaid and a short summary in chat, and writes (or `--open`s) the HTML.
@@ -87,7 +91,7 @@ Seven releases, each built and reviewed in its own implementation PR
   ([ADR 0006](docs/adr/0006-code-picture-for-claude-and-copilot.md)).
 - `codepicture install-skill` installs it for one or both.
 
-### v0.3: GitHub Action
+### Milestone 3: GitHub Action
 
 - `--format comment` (sticky PR comment Markdown, always `clean`) plus `--artifact-url`.
 - Example workflow that posts one sticky comment per PR and uploads the HTML artifact.
@@ -95,10 +99,9 @@ Seven releases, each built and reviewed in its own implementation PR
 - Also in this timeframe: a refactor PR that puts Python behind a language-neutral
   `LanguageParser` interface, with no output change.
 
-### v0.4 to v0.6: Java, C# and Rust
+### Milestones 4 to 6: Java, C# and Rust
 
-One release and one PR per language, in priority order: **Java (v0.4), C# (v0.5),
-Rust (v0.6)**. See [ADR 0005](docs/adr/0005-java-csharp-rust-support.md).
+One milestone and one PR per language, in priority order: **Java, C#, Rust**. See [ADR 0005](docs/adr/0005-java-csharp-rust-support.md).
 
 - Parsed with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) through optional
   extras: `pip install codepicture[java]`, `[csharp]`, `[rust]`, or `[all]`. Python keeps
@@ -109,7 +112,7 @@ Rust (v0.6)**. See [ADR 0005](docs/adr/0005-java-csharp-rust-support.md).
   Unknown receivers fall back to dashed "likely" edges, and the rest are counted.
 - Files whose extra is not installed are skipped with a footer hint, not an error.
 
-### v0.7: rendered files
+### Milestone 7: rendered files
 
 - Rendered files: **SVG, PNG, PDF** through an optional extra (`pip install codepicture[render]`).
   The extra only adds the Python glue. It also needs Node and
@@ -165,9 +168,9 @@ Rust (v0.6)**. See [ADR 0005](docs/adr/0005-java-csharp-rust-support.md).
 6. **Overflow:** nodes past the cap collapse into module boxes and are listed in a
    folded `<details>` table under the diagram. If the comment would exceed GitHub's
    65,536-character limit, post a summary table only.
-7. **Render:** Mermaid text, HTML, PR comment (v0.3), and (v0.7) SVG, PNG, PDF.
+7. **Render:** Mermaid text, HTML, PR comment (Action milestone), and (rendered-files milestone) SVG, PNG, PDF.
 
-Java, C# and Rust (v0.4 to v0.6) follow the same steps with tree-sitter in place of `ast`.
+Java, C# and Rust (milestones 4 to 6) follow the same steps with tree-sitter in place of `ast`.
 The differences are in [ADR 0005](docs/adr/0005-java-csharp-rust-support.md).
 
 Example PR overlay:
@@ -188,9 +191,9 @@ flowchart LR
 
 | Format | Release | How |
 |--------|---------|-----|
-| Mermaid (`.mmd` / Markdown) | v0.1 | Pure Python. Renders natively on GitHub ([docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)). |
-| HTML | v0.1 | Zoomable (buttons, wheel, pinch, keys, fit, node search). Self-contained page with a **bundled, pinned mermaid.js** (MIT, a few MB) so it works offline and with no CDN. The Python code stays dependency-free; the JS ships as package data. |
-| SVG, PNG, PDF | v0.7 | `codepicture[render]` plus Node and mermaid-cli (headless Chromium), called as a subprocess. SVG zooms without blur in any viewer; PNG renders at 3x so viewer zoom stays readable. |
+| Mermaid (`.mmd` / Markdown) | Shipped | Pure Python. Renders natively on GitHub ([docs](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)). |
+| HTML | Shipped | Zoomable (buttons, wheel, pinch, keys, fit, node search). Self-contained page with a **bundled, pinned mermaid.js** (MIT, a few MB) so it works offline and with no CDN. The Python code stays dependency-free; the JS ships as package data. |
+| SVG, PNG, PDF | Milestone 7 | `codepicture[render]` plus Node and mermaid-cli (headless Chromium), called as a subprocess. SVG zooms without blur in any viewer; PNG renders at 3x so viewer zoom stays readable. |
 
 | Style | Effect |
 |-------|--------|
@@ -232,7 +235,7 @@ codepicture install-skill [--agent claude|copilot|all] [--scope user|project]  #
 codepicture help [COMMAND]                      # version, commands, usage; or one command's options
 codepicture --version
 
-  --format mermaid|html|comment    # comment from v0.3; v0.7 adds svg|png|pdf; repeatable
+  --format mermaid|html|comment    # comment from milestone 3; milestone 7 adds svg|png|pdf; repeatable
   --style  clean|sketch
   --max-nodes 40
   --depth 1
@@ -284,7 +287,7 @@ without asking; Copilot asks before each run unless you allow it, for example
 
 ### Configuration
 
-`[tool.codepicture]` in `pyproject.toml`, or (from v0.4) a root `.codepicture.toml` with the
+`[tool.codepicture]` in `pyproject.toml`, or (from the Java milestone) a root `.codepicture.toml` with the
 same keys and no `tool.` prefix, for repos without a `pyproject.toml`. Having settings in
 both is a config error. CLI flags override either.
 
@@ -300,8 +303,8 @@ src_roots      = []             # optional override; auto-detects "src/" + repo 
 base           = ""             # optional default --base; empty = auto-detect default branch
 untracked      = true           # WORKTREE: include new untracked .py files
 edge_labels    = true           # arguments and callee signature on call edges
-languages      = []             # from v0.4; empty = every installed language
-exclude_defaults = true         # from v0.4; built-in excludes such as target/, obj/, *.g.cs
+languages      = []             # from milestone 4; empty = every installed language
+exclude_defaults = true         # from milestone 4; built-in excludes such as target/, obj/, *.g.cs
 ```
 
 ### GitHub Action
@@ -320,7 +323,7 @@ exclude_defaults = true         # from v0.4; built-in excludes such as target/, 
 - **Comment:** one sticky comment, found by a hidden marker (`<!-- codepicture -->`) and updated
   on each push. It contains the inline Mermaid diagram, the unresolved-call and skipped-file
   footer, the feedback prompt, and a link to a **workflow artifact** with the configured
-  files (HTML, plus SVG, PNG, PDF from v0.7).
+  files (HTML, plus SVG, PNG, PDF from milestone 7).
 - **Artifact:** uploaded as a download. GitHub's browser preview for non-zipped artifacts
   (`actions/upload-artifact` v7, `archive: false`) only covers HTML without JS
   ([changelog](https://github.blog/changelog/2026-02-26-github-actions-now-supports-uploading-and-downloading-non-zipped-artifacts/)),
@@ -338,7 +341,7 @@ exclude_defaults = true         # from v0.4; built-in excludes such as target/, 
 | Parser | stdlib `ast` | No dependencies, exact syntax | Can't infer receiver types; see dashed edges |
 | Parser (Java, C#, Rust) | tree-sitter grammar wheels (optional extras) | No JVM, .NET or Rust toolchain needed | Syntax only: declared types, no inference |
 | Core deps | None | Easy install in any CI | Rendering and non-Python languages live in optional extras |
-| Rendering | mermaid-cli (v0.7, optional) | Same engine family as GitHub (output matches only if versions match) | Needs Node plus Chromium, installed outside pip; roughly +1 min per run |
+| Rendering | mermaid-cli (milestone 7, optional) | Same engine family as GitHub (output matches only if versions match) | Needs Node plus Chromium, installed outside pip; roughly +1 min per run |
 | Packaging | `pyproject.toml`, CLI entry point | Standard, pip-installable | None notable |
 | Tests | pytest with fixture repos | Deterministic graph snapshots | Fixtures need upkeep |
 
@@ -351,7 +354,7 @@ exclude_defaults = true         # from v0.4; built-in excludes such as target/, 
 - **False likely edges:** common method names would link unrelated code. Mitigation:
   builtin and stdlib name denylist.
 - **Renames and moves:** git rename detection may miss heavy edits; treated as delete plus add.
-- **Render dependency weight:** kept out of the core and out of v0.1 to v0.6 on purpose.
+- **Render dependency weight:** kept out of the core and out of milestones 1 to 6 on purpose.
 - **Typed languages without a compiler:** chained and generic calls in Java and C# often stay
   "likely" or unresolved. The unresolved count shows how many.
 - **Working tree changes during a run:** files are read one by one, so an agent editing at the
@@ -359,22 +362,25 @@ exclude_defaults = true         # from v0.4; built-in excludes such as target/, 
 
 ## Roadmap
 
-1. **v0.1 (PR 1):** `diff` and `map` CLI, working-tree view, Mermaid and zoomable HTML,
-   `clean` and `sketch`.
-2. **v0.2 (PR 2):** `/code-picture` command for Claude Code and GitHub Copilot, and
-   `install-skill`.
-3. **v0.3 (PR 3):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
+Milestones are named by feature; each ships in whatever version the automatic release
+flow gives its merge.
+
+1. **CLI (shipped, v0.1.0):** `diff` and `map` CLI, working-tree view, Mermaid and zoomable
+   HTML, `clean` and `sketch`.
+2. **`/code-picture` command:** for Claude Code and GitHub Copilot, and `install-skill`.
+3. **GitHub Action:** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
 4. **Pilot review:** after 10 to 20 PRs with the Action, decide based on feedback.
-5. **v0.4 (PR 4):** Java through `codepicture[java]`.
-6. **v0.5 (PR 5):** C# through `codepicture[csharp]`.
-7. **v0.6 (PR 6):** Rust through `codepicture[rust]`.
-8. **v0.7:** SVG, PNG, PDF through `codepicture[render]`.
+5. **Java** through `codepicture[java]`.
+6. **C#** through `codepicture[csharp]`.
+7. **Rust** through `codepicture[rust]`.
+8. **Rendered files:** SVG, PNG, PDF through `codepicture[render]`.
 9. **Later:** type-aware resolution, per-commit views.
 
 ## Development
 
 CI runs lint, strict type checks, tests with coverage, security guards and a release
-dry run on every PR. Releases are cut by bumping `__version__`. See [docs/ci.md](docs/ci.md).
+dry run on every PR. Every validated merge to `main` ships a GitHub Release, with the
+version worked out from the commit titles. See [docs/ci.md](docs/ci.md).
 
 The project page lives in [docs/index.html](docs/index.html) and is published to
 GitHub Pages from `main` (see [docs/ci.md](docs/ci.md#project-site)).

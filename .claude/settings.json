@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" || exit 0; if ! python -c 'import pytest' >/dev/null 2>&1; then echo 'Stop hook: pytest is not installed, skipping tests' >&2; exit 0; fi; python -m pytest -q >&2 || exit 2"
+          }
+        ]
+      }
+    ]
+  }
+}

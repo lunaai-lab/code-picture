@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from collections.abc import Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 
@@ -140,10 +140,10 @@ def test_default_home_and_bin_dir() -> None:
 
 
 def test_launcher_text_runs_isolated() -> None:
-    posix = install.launcher_text(Path("/a b/bin/python"), False)
+    posix = install.launcher_text(PurePosixPath("/a b/bin/python"), False)
     assert posix.startswith("#!/bin/sh\n") and install.MARKER in posix
     assert "exec '/a b/bin/python' -I -m codepicture \"$@\"" in posix
-    win = install.launcher_text(Path(r"C:\100%\Scripts\python.exe"), True)
+    win = install.launcher_text(PureWindowsPath(r"C:\100%\Scripts\python.exe"), True)
     assert '"C:\\100%%\\Scripts\\python.exe" -I -m codepicture %*' in win
     assert win.endswith("exit /b %ERRORLEVEL%\r\n") and install.MARKER in win
 

@@ -43,7 +43,7 @@ import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePath
 
 MIN_PYTHON = (3, 11)
 PACKAGE = "codepicture"
@@ -105,7 +105,7 @@ def venv_python(venv: Path, windows: bool) -> Path:
 # ---- launcher -----------------------------------------------------------------------------------
 
 
-def launcher_text(python: Path, windows: bool) -> str:
+def launcher_text(python: PurePath, windows: bool) -> str:
     """A tiny script that runs the package from the private venv in isolated mode (-I)."""
     if windows:
         exe = str(python).replace("%", "%%")

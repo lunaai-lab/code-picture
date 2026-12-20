@@ -2081,7 +2081,7 @@
     <figure class="blueprint">
       <figcaption class="blueprint-head">
         <span>CodePicture / release plan</span>
-        <span>4 releases</span>
+        <span>7 releases</span>
       </figcaption>
       <ul class="map" role="list" aria-label="CodePicture release plan">
         <li class="cli">
@@ -2104,11 +2104,17 @@
         </li>
         <li>
           <a class="map-link" href="#release-v04">
-            <strong>v0.4 · Rendered files</strong>
+            <strong>v0.4–v0.6 · Java, C#, Rust</strong>
+            <small>tree-sitter extras</small>
+          </a>
+        </li>
+        <li>
+          <a class="map-link" href="#release-v07">
+            <strong>v0.7 · Rendered files</strong>
             <small>SVG · PNG · PDF</small>
           </a>
         </li>
-        <li class="soon">Type-aware calls and more languages later.</li>
+        <li class="soon">Type-aware calls and per-commit views later.</li>
       </ul>
       <div class="blueprint-foot">
         <span>Planned, not yet released</span>
@@ -2132,7 +2138,8 @@
       <li class="tool-card"><h3>Mermaid + zoomable HTML <span class="tag">v0.1</span></h3><p>Mermaid that GitHub renders natively, and an offline HTML page with zoom, fit and node search. <code>clean</code> or hand-drawn <code>sketch</code> style.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Claude Code command <span class="tag">v0.2</span></h3><p><code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>GitHub Action <span class="tag">v0.3</span></h3><p>One sticky PR comment per pull request with the diagram, an unresolved-call count and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">v0.4</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Java, C# and Rust <span class="tag">v0.4–v0.6</span></h3><p>The same diagrams for Java, then C#, then Rust, through optional <code>codepicture[java]</code>, <code>[csharp]</code> and <code>[rust]</code> extras built on tree-sitter.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">v0.7</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
     </ul>
   </section>
 
@@ -2199,12 +2206,24 @@
           <p>After 10 to 20 reviewed PRs, review the 👍 / 👎 reactions and “what was missing?” replies, then continue, change course or stop.</p>
         </li>
         <li id="release-v04" class="roadmap-item">
-          <h3>v0.4 · Rendered files <span class="tag">Planned</span></h3>
+          <h3>v0.4 · Java <span class="tag">Planned</span></h3>
+          <p>Java diagrams through <code>pip install codepicture[java]</code>, parsed with tree-sitter. Calls resolve through imports, base classes and declared types, and the rest are dashed “likely” edges or counted.</p>
+        </li>
+        <li id="release-v05" class="roadmap-item">
+          <h3>v0.5 · C# <span class="tag">Planned</span></h3>
+          <p>C# through <code>codepicture[csharp]</code>, including <code>partial</code> classes across files.</p>
+        </li>
+        <li id="release-v06" class="roadmap-item">
+          <h3>v0.6 · Rust <span class="tag">Planned</span></h3>
+          <p>Rust through <code>codepicture[rust]</code>, following <code>mod</code> trees and trait <code>impl</code>s.</p>
+        </li>
+        <li id="release-v07" class="roadmap-item">
+          <h3>v0.7 · Rendered files <span class="tag">Planned</span></h3>
           <p>SVG, PNG and PDF through <code>pip install codepicture[render]</code>, which also needs Node and mermaid-cli.</p>
         </li>
         <li class="roadmap-item">
           <h3>Later <span class="tag">Ideas</span></h3>
-          <p>Type-aware call resolution (Jedi or Pyright) if feedback shows missing edges, more languages through tree-sitter, and per-commit views.</p>
+          <p>Type-aware call resolution (Jedi or Pyright) if feedback shows missing edges, compiler-backed resolution for Java, C# or Rust if needed, and per-commit views.</p>
         </li>
       </ol>
     </section>
@@ -2261,7 +2280,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
       <ul>
         <li>Runs on <code>pull_request</code> for changes to <code>**.py</code>, with <code>contents: read</code> and <code>pull-requests: write</code>. Never <code>pull_request_target</code>.</li>
         <li>Posts one sticky comment, updated on each push, with the diagram, the head SHA it was built from, an unresolved-call footer and a 👍 / 👎 feedback prompt.</li>
-        <li>Uploads the HTML (and, from v0.4, SVG, PNG, PDF) as a workflow artifact to download.</li>
+        <li>Uploads the HTML (and, from v0.7, SVG, PNG, PDF) as a workflow artifact to download.</li>
         <li>Large PRs collapse into module boxes with a folded table; past GitHub’s comment size limit it posts a summary only.</li>
       </ul>
 
@@ -2273,7 +2292,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
             <tr><td>Mermaid</td><td>v0.1</td><td>Pure Python. Renders natively on GitHub.</td></tr>
             <tr><td>HTML</td><td>v0.1</td><td>Zoom, fit and node search. Bundles a pinned mermaid.js, so it works offline with no CDN.</td></tr>
             <tr><td>PR comment</td><td>v0.3</td><td>Always the <code>clean</code> style.</td></tr>
-            <tr><td>SVG, PNG, PDF</td><td>v0.4</td><td>Optional <code>codepicture[render]</code> extra plus Node and mermaid-cli.</td></tr>
+            <tr><td>SVG, PNG, PDF</td><td>v0.7</td><td>Optional <code>codepicture[render]</code> extra plus Node and mermaid-cli.</td></tr>
           </tbody>
         </table>
       </div>
@@ -2283,10 +2302,10 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
       <h2>Security and scope</h2>
       <ul>
         <li>The analysed code is parsed with <code>ast</code>. It is never imported or executed.</li>
-        <li>No runtime dependencies. Rendering to SVG, PNG and PDF lives in an optional extra.</li>
+        <li>No runtime dependencies. Other languages and rendering to SVG, PNG and PDF live in optional extras.</li>
         <li>The planned Action uses <code>pull_request</code> with minimal permissions, never <code>pull_request_target</code>.</li>
         <li>CI pins every GitHub Action to a full commit SHA, hash-locks its tools, and runs a red-flag scan on every change. See <a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/ci.md">CI and releases</a>.</li>
-        <li>v0 targets Luna.AI Lab’s internal Python repositories. Fork PRs, public repos and other languages are out of scope for now.</li>
+        <li>v0 targets Luna.AI Lab’s internal Python repositories. Java, C# and Rust follow in v0.4 to v0.6. Fork PRs and public repos are out of scope for now.</li>
       </ul>
     </section>
 
@@ -2297,6 +2316,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0001-v0-scope-and-architecture.md">ADR 0001</a>: v0 scope and architecture.</li>
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0002-v0.1-implementation-decisions.md">ADR 0002</a>: v0.1 implementation decisions.</li>
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0003-local-worktree-and-claude-code-command.md">ADR 0003</a>: working-tree view, Claude Code command and release order.</li>
+        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0005-java-csharp-rust-support.md">ADR 0005</a>: Java, C# and Rust support.</li>
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/plan/v0.1-implementation-plan.md">v0.1 implementation plan</a>.</li>
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/CHANGELOG.md">Changelog</a>.</li>
       </ul>

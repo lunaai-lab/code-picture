@@ -82,10 +82,12 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
 - Tests build synthetic git repos via the `repo` fixture in `tests/conftest.py`
   (`GIT_CEILING_DIRECTORIES` isolates them). CI runs on Ubuntu/macOS/Windows, so keep paths
   and line endings portable.
-- **Releases**: `__version__` in `src/codepicture/__init__.py` is the only version source.
-  `X.Y.Z.devN` = no release; a plain `X.Y.Z` on main tags and publishes a GitHub Release and
-  requires a matching `## X.Y.Z` section in `CHANGELOG.md`. Add user-visible changes under
-  `## Unreleased`. No PyPI. Details: `docs/ci.md`.
+- **Releases**: automatic on every validated merge to `main`, as in Prompt-suite. The version
+  comes from commit/PR titles since the last tag (`.github/scripts/next-bump.sh`): use
+  Conventional Commits (`feat:`, `fix:`, `feat!:`) or an "Add ..." title for features.
+  `release.yml` stamps `__version__` in the build tree only; don't bump it by hand unless
+  forcing a version above the last tag. Add user-visible changes under `## Unreleased` in
+  `CHANGELOG.md`. No PyPI. Details: `docs/ci.md`.
 - **Installer**: `scripts/install.py` (+ `install.sh`/`install.ps1` wrappers) is stdlib-only and
   ships as a release asset; it is not part of the package. Private venv per user, launcher runs
   `python -I -m codepicture`. Behaviour and safety rules: `docs/install.md`.

@@ -1,13 +1,13 @@
 name: Release CodePicture
 
 # Reusable: called by ci.yml only after the `validate` job passed (or as a dry run on PRs).
+# Mirrors Prompt-suite's release.yml: every validated merge to main is released.
 #   publish: true   push to main -> tag v<version> on that commit, GitHub Release, attestations
 #   publish: false  pull requests / manual CI runs -> dry run, assets uploaded as a workflow artifact
-# Version: `__version__` in src/codepicture/__init__.py is the single source.
-#   X.Y.Z with no v<X.Y.Z> tag yet  -> released (needs a `## X.Y.Z` section in CHANGELOG.md)
-#   X.Y.Z already tagged            -> nothing to release (no version bump in this merge)
-#   X.Y.Z.devN                      -> development version, never released
-# Release PRs bump the version on purpose (v0.1 CLI, v0.2 command, v0.3 Action, v0.4 formats).
+# Version: commits since the last v<X.Y.Z> tag, typed by Conventional Commits or,
+# for titles without a prefix, by their wording (see .github/scripts/next-bump.sh):
+# breaking -> major, feature -> minor, anything else -> patch; a `__version__` bumped
+# above the last tag is released as is (manual version).
 # Permissions come from the calling job (contents: write, id-token: write and
 # attestations: write when publishing; contents: read for a dry run).
 on:
@@ -17,6 +17,10 @@ on:
         description: Create the tag, attestations and GitHub Release
         type: boolean
         default: false
+      fallback-bump:
+        description: Bump when no Conventional Commits are found (patch = last digit)
+        type: string
+        default: patch
     outputs:
       version:
         description: Released (or dry-run) version, empty when skipped
@@ -36,32 +40,74 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # full history and tags, to find the last release and the commits since
-      - name: Work out the version
+      - name: Test the commit-type rules
+        run: .github/scripts/test-next-bump.sh
+      - name: Work out the next version
         id: next
         env:
+          FALLBACK: ${{ inputs.fallback-bump }}
           PUBLISH: ${{ inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           out() { echo "$1=$2" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"; }
-          version=$(sed -nE 's/^__version__ = "([^"]+)"$/\1/p' src/codepicture/__init__.py)
-          [ -n "$version" ] || { echo "::error::no __version__ in src/codepicture/__init__.py"; exit 1; }
+          if git tag --list 'v*' --contains HEAD | grep -q .; then
+            out skip true; echo "HEAD is already released"; exit 0
+          fi
+          current=$(sed -nE 's/^__version__ = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' src/codepicture/__init__.py)
+          [ -n "$current" ] || { echo "::error::no X.Y.Z __version__ in src/codepicture/__init__.py"; exit 1; }
           last=$(git tag --list 'v*' --merged HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
-          out version "$version"; out tag "v$version"; out previous "$last"
-          if ! grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$version"; then
-            echo "::notice::$version is a development version: not released"
-            [ "$PUBLISH" = true ] && { out skip true; exit 0; }
-            out skip false; exit 0   # dry run still builds and checks the package
+          if [ -z "$last" ]; then
+            version=$current; bump=first
+          elif [ "$current" != "${last#v}" ] && [ "$(printf '%s\n' "${last#v}" "$current" | sort -V | tail -1)" = "$current" ]; then
+            version=$current; bump=manual       # __version__ bumped above the last tag
+          else
+            # One line per commit (a merge commit contributes its PR title), plus any
+            # BREAKING CHANGE footer. Titles without a Conventional Commits prefix are
+            # typed from their wording by next-bump.sh.
+            lines=$(for c in $(git rev-list "$last..HEAD"); do
+              subj=$(git log -1 --format=%s "$c"); body=$(git log -1 --format=%b "$c")
+              case $subj in
+                "Merge pull request"*) grep -m1 -v '^[[:space:]]*$' <<<"$body" || true ;;
+                "Merge branch"*|"Merge remote-tracking"*) ;;
+                *) printf '%s\n' "$subj" ;;
+              esac
+              grep -E '^BREAKING[ -]CHANGE: ' <<<"$body" || true
+            done)
+            bump=$(.github/scripts/next-bump.sh <<<"$lines")
+            [ "$bump" != none ] || bump=$FALLBACK
+            echo "commits since $last:"; echo "$lines"
+            IFS=. read -r major minor patch <<<"${last#v}"
+            case $bump in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              *)     version="$major.$minor.$((patch + 1))" ;;
+            esac
           fi
           if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-            echo "::notice::v$version is already tagged: nothing to release"
-            out skip true; exit 0
+            echo "::error::tag v$version already exists on another commit"; exit 1
           fi
-          if [ -n "$last" ] && [ "$(printf '%s\n' "${last#v}" "$version" | sort -V | tail -1)" != "$version" ]; then
-            echo "::error::version $version is lower than the last release $last"; exit 1
+          if [ "$PUBLISH" = true ]; then
+            # A deleted immutable release keeps its tag name reserved for good, and GitHub
+            # refuses to create that tag again. Claim the tag now (on the validated commit)
+            # and take the next patch while the name is reserved, so the build is stamped
+            # with a version that can really be published.
+            tries=0
+            while :; do
+              tries=$((tries + 1))
+              [ "$tries" -le 25 ] || { echo "::error::no free tag found after 25 tries"; exit 1; }
+              if err=$(gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+                    -f ref="refs/tags/v$version" -f sha="$GITHUB_SHA" 2>&1); then break; fi
+              if grep -qiE 'immutable release|creations being restricted|reference update failed' <<<"$err"; then
+                IFS=. read -r major minor patch <<<"$version"
+                next="$major.$minor.$((patch + 1))"
+                echo "::warning::v$version is reserved by a deleted immutable release; trying v$next"
+                version=$next
+              else
+                echo "::error::cannot create tag v$version: $err"; exit 1
+              fi
+            done
           fi
-          if ! grep -qE "^## \[?${version//./\\.}\]?( |$)" CHANGELOG.md; then
-            echo "::error file=CHANGELOG.md::add a '## $version' section before releasing"; exit 1
-          fi
-          out skip false
+          out skip false; out version "$version"; out tag "v$version"; out previous "$last"; out bump "$bump"
 
   release:
     needs: plan
@@ -80,6 +126,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
+
+      - name: Stamp the version into the build tree
+        # Only the build workspace changes: main keeps the version it had, and the
+        # v<version> tag is the source of truth for the latest release.
+        run: |
+          sed -i -E "s/^__version__ = \"[^\"]*\"/__version__ = \"$VERSION\"/" src/codepicture/__init__.py
+          got=$(python -I -c 'import sys; sys.path.insert(0, "src"); import codepicture; print(codepicture.__version__)')
+          [ "$got" = "$VERSION" ] || { echo "::error::stamped version is $got, expected $VERSION"; exit 1; }
 
       - name: Build wheel and sdist (hash-locked build tools, no build isolation)
         run: |
@@ -174,6 +228,17 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::release $TAG already exists"; exit 1
           fi
-          # Creates the tag on the validated commit, then the release.
+          # The plan job created the tag on the validated commit; this adds the release.
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "CodePicture $VERSION" --notes-file notes.md --latest
+
+      - name: Remove the unused tag if publishing failed
+        # The plan job created the tag. Without a release it would block the retry
+        # ("HEAD is already released"), and an unreleased tag is safe to delete.
+        if: ${{ !success() && inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" || true
+          fi

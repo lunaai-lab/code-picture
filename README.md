@@ -549,7 +549,6 @@ What is not in a release yet. Released milestones (CLI, `/code-picture`, GitHub 
 C# and Rust) are described under [Scope](#scope); each ships in whatever version the
 automatic release flow gives its merge.
 
-- **Pilot review (planned):** after 10 to 20 PRs with the Action, decide based on feedback.
 - **Rendered files (planned, milestone 7):** SVG, PNG, PDF through `codepicture[render]`.
 - **Later:** type-aware resolution, per-commit views.
 

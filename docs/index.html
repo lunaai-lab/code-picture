@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <script>try{const s=localStorage.getItem("cp-theme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s}catch{}</script>
 <title>CodePicture — See What a Python Pull Request Changes, as a Diagram</title>
-<meta name="description" content="CodePicture turns a Python pull request into a call-graph diagram: changed, added and deleted functions, their callers and callees. In development: CLI, /code-picture command for Claude Code and GitHub Copilot, and GitHub Action.">
+<meta name="description" content="A picture is worth a thousand lines of code. CodePicture turns a Python pull request into a call-graph diagram: changed, added and deleted functions, their callers and callees. The CLI is available now; a /code-picture command for Claude Code and GitHub Copilot and a GitHub Action are planned.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
 @layer reset, tokens, base, layout, components, utilities;
@@ -744,6 +744,12 @@
     color: var(--accent);
   }
 
+  .tagline {
+    font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+    font-style: italic;
+    font-weight: 600;
+    margin: 0 0 0.75rem;
+  }
   .lead {
     font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.25rem);
     line-height: 1.55;
@@ -1927,6 +1933,13 @@
     background-color: var(--surface-elevated);
   }
 
+  .screenshot img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border: 1px solid var(--border-subtle);
+  }
+
   .diagram-figure figcaption {
     margin-block-start: 0.75rem;
     color: var(--muted);
@@ -2026,6 +2039,7 @@
         <ul id="site-menu" class="site-menu" popover="auto">
           <li><a href="#download">Download</a></li>
           <li><a href="#features">Features</a></li>
+          <li><a href="#screenshots">Screenshots</a></li>
           <li><a href="#how-it-works">How it works</a></li>
           <li><a href="#roadmap">Roadmap</a></li>
           <li><a href="#interfaces">Interfaces</a></li>
@@ -2068,6 +2082,7 @@
     <div class="hero-copy">
       <p class="status-pill"><span class="tag">v{{VERSION}}</span> Released {{RELEASE_DATE}} · every validated merge to main ships a release</p>
       <h1 id="main-content" tabindex="-1">See the change.<br><span>Before you read the diff.</span></h1>
+      <p class="tagline">A picture is worth a thousand lines of code.</p>
       <p class="lead">CodePicture turns a Python pull request into a diagram. It shows which functions the change adds, changes or deletes, who calls them, and what they call, so reviewers can answer “what does this touch?” in seconds instead of minutes of scrolling.</p>
       <div class="actions">
         <a class="btn-primary" href="#download">Download v{{VERSION}} <span aria-hidden="true">↓</span></a>
@@ -2156,6 +2171,21 @@
       <li class="tool-card"><h3>Java, C# and Rust <span class="tag">Planned</span></h3><p>The same diagrams for Java, then C#, then Rust, through optional <code>codepicture[java]</code>, <code>[csharp]</code> and <code>[rust]</code> extras built on tree-sitter.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">Planned</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
     </ul>
+  </section>
+
+  <section id="screenshots" tabindex="-1" class="section">
+    <h2 class="section-title">Real output.<br>From this repository.</h2>
+    <p class="note">Both pictures are the HTML page that <code>codepicture diff . --base f42fa9c^1 --head f42fa9c --format html</code> (v0.2.1) writes for one commit of CodePicture itself: “Default base: try origin/main before a possibly stale local main”.</p>
+    <figure class="diagram-figure screenshot">
+      <a href="screenshots/diff-overlay.png" title="Open full size"><img src="screenshots/diff-overlay.png" width="1500" height="780" loading="lazy" decoding="async"
+          alt="CodePicture HTML page for one commit: changed functions build_parser, default_base and two tests are yellow, with their callers and callees grouped in module boxes and call arguments and signatures on the edges."></a>
+      <figcaption>The diff overlay with edge labels on: the four changed functions in yellow, one hop of callers and callees, grouped by module. Dashed edges are “likely” calls.</figcaption>
+    </figure>
+    <figure class="diagram-figure screenshot">
+      <a href="screenshots/diff-dark-search.png" title="Open full size"><img src="screenshots/diff-dark-search.png" width="1500" height="780" loading="lazy" decoding="async"
+          alt="The same diagram in dark mode with edge labels off, after searching for default_base: three matching nodes are highlighted."></a>
+      <figcaption>The same page in dark mode, edge labels off, searching for <code>default_base</code>: three matches highlighted. Zoom with the buttons, wheel, pinch or keys.</figcaption>
+    </figure>
   </section>
 
   <div class="documentation">

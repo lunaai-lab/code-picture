@@ -3,6 +3,7 @@
 Fails (exit 1) when a page in SITE_FILES:
   - links to an in-page anchor (`href="#x"`) that has no matching `id`;
   - loads a script, stylesheet, image or frame from another origin (the site is self-contained);
+  - loads a local file that is not in SITE_FILES (it would be missing on the published site);
   - contains a `{{PLACEHOLDER}}` that render-site.py does not fill (source, docs/), or any
     `{{PLACEHOLDER}}` at all (`--rendered`, the built site in the pages job).
 
@@ -18,7 +19,12 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-SITE_FILES = ("index.html", "logo.svg")
+SITE_FILES = (
+    "index.html",
+    "logo.svg",
+    "screenshots/diff-overlay.png",
+    "screenshots/diff-dark-search.png",
+)
 # Filled at deploy time by .github/scripts/render-site.py from the latest release.
 TEMPLATE_PLACEHOLDERS = frozenset({"VERSION", "RELEASE_DATE", "SITE_UPDATED", "WHATS_NEW"})
 PLACEHOLDER = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
@@ -41,6 +47,7 @@ class _Collector(HTMLParser):
         self.ids: set[str] = {"top"}
         self.anchors: list[tuple[int, str]] = []
         self.external: list[tuple[int, str]] = []
+        self.local: list[tuple[int, str]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         line = self.getpos()[0]
@@ -51,8 +58,11 @@ class _Collector(HTMLParser):
                 self.ids.add(value)
             if tag == "a" and name == "href" and value.startswith("#") and len(value) > 1:
                 self.anchors.append((line, value[1:]))
-            if (tag, name) in LOADING_ATTRS and _is_remote(value):
-                self.external.append((line, f"<{tag} {name}={value}>"))
+            if (tag, name) in LOADING_ATTRS:
+                if _is_remote(value):
+                    self.external.append((line, f"<{tag} {name}={value}>"))
+                elif not value.startswith(("#", "data:")):
+                    self.local.append((line, value))
 
     handle_startendtag = handle_starttag
 
@@ -72,6 +82,11 @@ def check_html(name: str, text: str, rendered: bool = False) -> list[str]:
     ]
     problems += [
         f"{name}:{line}: loads a remote resource: {what}" for line, what in collector.external
+    ]
+    problems += [
+        f"{name}:{line}: loads {path}, which is not in SITE_FILES (not published)"
+        for line, path in collector.local
+        if path.split("#")[0].split("?")[0] not in SITE_FILES
     ]
     allowed = frozenset() if rendered else TEMPLATE_PLACEHOLDERS
     for number, line_text in enumerate(text.splitlines(), start=1):

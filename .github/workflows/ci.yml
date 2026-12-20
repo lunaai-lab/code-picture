@@ -224,6 +224,8 @@ jobs:
           mkdir -p _site/downloads
           # Keep in step with SITE_FILES in .github/scripts/check_site.py.
           cp docs/index.html docs/logo.svg _site/
+          mkdir -p _site/screenshots
+          cp docs/screenshots/diff-overlay.png docs/screenshots/diff-dark-search.png _site/screenshots/
           files=("codepicture-${VERSION}-py3-none-any.whl" "codepicture-${VERSION}.tar.gz"
                  install.py install.sh install.ps1 SHA256SUMS)
           gh release download "v${VERSION}" --repo "$GITHUB_REPOSITORY" --dir _site/downloads \

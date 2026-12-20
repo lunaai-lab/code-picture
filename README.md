@@ -10,7 +10,21 @@
 [Latest release](https://github.com/lunaai-lab/code-picture/releases/latest) ·
 [What's new](https://lunaai-lab.github.io/code-picture/#whats-new)
 
+> **A picture is worth a thousand lines of code.**
+
 Give reviewers a picture of a change before they read the diff.
+
+![CodePicture HTML output for one commit of this repository: changed functions in yellow, their callers and callees grouped by module, call arguments and signatures on the edges](docs/screenshots/diff-overlay.png)
+
+<details>
+<summary>Same page in dark mode, edge labels off, searching for <code>default_base</code></summary>
+
+![The same diagram in dark mode with edge labels off and three nodes matching default_base highlighted](docs/screenshots/diff-dark-search.png)
+
+</details>
+
+Real output of `codepicture diff . --base f42fa9c^1 --head f42fa9c --format html` (v0.2.1) on
+commit `f42fa9c` of this repository.
 
 CodePicture turns a pull request into a diagram that shows which functions it adds,
 changes, or deletes, who calls them, and what they call. The goal is to answer

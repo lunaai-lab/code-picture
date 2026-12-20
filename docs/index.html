@@ -2121,7 +2121,7 @@
         </li>
         <li>
           <a class="map-link" href="#milestone-java">
-            <strong>Java, C# shipped · Rust</strong>
+            <strong>Java, C#, Rust shipped</strong>
             <small>tree-sitter extras</small>
           </a>
         </li>
@@ -2134,7 +2134,7 @@
         <li class="soon">Type-aware calls and per-commit views later.</li>
       </ul>
       <div class="blueprint-foot">
-        <span>CLI, /code-picture, Action, Java and C# shipped, the rest planned</span>
+        <span>CLI, /code-picture, Action, Java, C# and Rust shipped, rendered files planned</span>
         <span>Python first</span>
       </div>
     </figure>
@@ -2170,7 +2170,7 @@
       <li class="tool-card"><h3>GitHub Action <span class="tag">Shipped</span></h3><p>One sticky PR comment per pull request with the diagram, what it affects, an unresolved-call count, a link to the HTML and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Java <span class="tag">Shipped</span></h3><p>The same diagrams for Java through the optional <code>codepicture[java]</code> extra, built on tree-sitter. Calls resolve through imports, base classes and declared types.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>C# <span class="tag">Shipped</span></h3><p>C# through the optional <code>codepicture[csharp]</code> extra, including <code>partial</code> classes across files and parent-namespace lookups.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Rust <span class="tag">Planned</span></h3><p>Rust through the optional <code>[rust]</code> extra built on tree-sitter.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Rust <span class="tag">Shipped</span></h3><p>Rust through the optional <code>codepicture[rust]</code> extra: module paths, <code>use</code> trees, <code>impl</code> blocks and traits, with a dashed edge to each impl of a trait call.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">Planned</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
     </ul>
   </section>
@@ -2261,7 +2261,7 @@
           <p>C# through <code>codepicture[csharp]</code>, including <code>partial</code> classes across files.</p>
         </li>
         <li id="milestone-rust" class="roadmap-item">
-          <h3>Rust <span class="tag">Planned</span></h3>
+          <h3>Rust <span class="tag">Shipped</span></h3>
           <p>Rust through <code>codepicture[rust]</code>, following <code>mod</code> trees and trait <code>impl</code>s.</p>
         </li>
         <li id="milestone-render" class="roadmap-item">
@@ -2277,7 +2277,7 @@
 
     <section id="interfaces" tabindex="-1" class="doc-section deferred-section">
       <h2>Interfaces</h2>
-      <div class="callout-warn"><p><strong>Available now.</strong> The CLI, the <code>/code-picture</code> command, the GitHub Action, Java and C# work today. Rust and rendered files are planned.</p></div>
+      <div class="callout-warn"><p><strong>Available now.</strong> The CLI, the <code>/code-picture</code> command, the GitHub Action, Java, C# and Rust work today. Rendered files are planned.</p></div>
 
       <h3 id="cli">CLI <span class="tag">Shipped</span></h3>
       <figure class="code-block copyable">
@@ -2355,7 +2355,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
         <li>No runtime dependencies. Other languages and rendering to SVG, PNG and PDF live in optional extras.</li>
         <li>The Action uses <code>pull_request</code> with minimal permissions, never <code>pull_request_target</code>.</li>
         <li>CI pins every GitHub Action to a full commit SHA, hash-locks its tools, and runs a red-flag scan on every change. See <a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/ci.md">CI and releases</a>.</li>
-        <li>v0 targets Luna.AI Lab’s internal Python, Java and C# repositories. Rust follows in a later milestone. Fork PRs and public repos are out of scope for now.</li>
+        <li>v0 targets Luna.AI Lab’s internal Python, Java, C# and Rust repositories. Fork PRs and public repos are out of scope for now.</li>
       </ul>
     </section>
 

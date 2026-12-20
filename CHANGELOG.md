@@ -8,6 +8,12 @@ when one exists for that version.
 
 ## Unreleased
 
+- Rust support through the optional `codepicture[rust]` extra (tree-sitter-rust 0.24.2):
+  module paths from files (`mod.rs`, `lib.rs`, `main.rs`, workspace crates) and inline `mod`,
+  `use` trees with aliases and globs, `crate::`/`self::`/`super::`, `impl` blocks, `Self::`,
+  trait default methods, locals typed by `let x: T`, struct literals and `T::new()`. Trait calls
+  with more than one impl draw one dashed "likely" edge per impl. Macros and `#[path]` are not
+  followed. Default exclude `**/target/`.
 - C# support through the optional `codepicture[csharp]` extra (tree-sitter-c-sharp 0.25.0):
   block and file-scoped namespaces, `partial` classes as one type, `using`/`using static`/
   aliases, parent-namespace lookup, `base.`/`: base(...)`, declared types (incl. properties,

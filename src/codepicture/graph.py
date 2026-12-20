@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from codepicture.config import is_excluded
 from codepicture.languages import LANGUAGES, LanguageParser
-from codepicture.models import Edge, Graph, ModuleInfo, Unresolved
+from codepicture.models import CallSite, Edge, EdgeKind, Graph, ModuleInfo, Unresolved
 
 
 def build_graph(
@@ -62,10 +62,11 @@ def _add_language(
     for info in modules.values():
         for call in info.calls:
             outcome = resolver.resolve_call(info, call)
-            if outcome.kind == "edge" and outcome.target != call.caller:
-                edge = Edge(call.caller, outcome.target, outcome.edge)
-                graph.edges[edge] = graph.edges.get(edge, 0) + 1
-                graph.edge_args.setdefault(edge, []).append((call.line, call.args))
+            if outcome.kind == "edge":
+                _add_edge(graph, call, outcome.target, outcome.edge)
+            elif outcome.kind == "likely-many":
+                for target in outcome.target.split(","):
+                    _add_edge(graph, call, target, EdgeKind.LIKELY)
             elif outcome.kind == "unresolved":
                 graph.unresolved.append(Unresolved(call, info.path, outcome.reason))
             if outcome.kind != "edge":
@@ -80,3 +81,11 @@ def _add_language(
             target = resolver.module_of(imported)
             if target and target != info.module:
                 graph.module_imports.add((info.module, target))
+
+
+def _add_edge(graph: Graph, call: CallSite, target: str, kind: EdgeKind) -> None:
+    if target == call.caller:
+        return
+    edge = Edge(call.caller, target, kind)
+    graph.edges[edge] = graph.edges.get(edge, 0) + 1
+    graph.edge_args.setdefault(edge, []).append((call.line, call.args))

@@ -22,12 +22,12 @@ from codepicture.models import (
 
 
 def test_registry() -> None:
-    assert [lang.name for lang in LANGUAGES] == ["python", "java"]
-    assert EXTENSIONS == (".py", ".java")
+    assert [lang.name for lang in LANGUAGES] == ["python", "java", "csharp", "rust"]
+    assert EXTENSIONS == (".py", ".java", ".cs", ".rs")
     assert isinstance(language_for("src/a.py"), PythonLanguage)
     assert isinstance(language_for("src/A.java"), JavaLanguage)
     assert language_for("src/a.rb") is None
-    assert [lang.name for lang in selected(())] == ["python", "java"]
+    assert [lang.name for lang in selected(())] == ["python", "java", "csharp", "rust"]
     assert [lang.name for lang in selected(("java",))] == ["java"]
     assert LANGUAGES[0].available()
     assert LANGUAGES[0].extra == ""

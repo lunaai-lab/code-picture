@@ -8,10 +8,13 @@ from __future__ import annotations
 import posixpath
 import re
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from codepicture.languages.typed import TypedResolver
 from codepicture.models import ModuleInfo, Symbol
+
+if TYPE_CHECKING:
+    from codepicture.languages import CallResolver
 
 ARG_LIMIT = 80
 
@@ -116,5 +119,5 @@ class TreeSitterLanguage:
     def extract(self, info: ModuleInfo, root: Any) -> None:  # pragma: no cover - overridden
         raise NotImplementedError
 
-    def resolver(self, modules: dict[str, ModuleInfo], denylist: frozenset[str]) -> TypedResolver:
+    def resolver(self, modules: dict[str, ModuleInfo], denylist: frozenset[str]) -> CallResolver:
         return TypedResolver(modules, denylist)

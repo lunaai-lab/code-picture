@@ -15,13 +15,19 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Protocol
 
+from codepicture.languages.csharp import CSharpLanguage
 from codepicture.languages.java import JavaLanguage
 from codepicture.languages.python import PythonLanguage
+from codepicture.languages.rust import RustLanguage
 from codepicture.models import CallSite, EdgeKind, ExternalUse, ModuleInfo
 
 
 class Outcome(Protocol):
-    """How one call site resolved: `kind` is edge, external, internal or unresolved."""
+    """How one call site resolved: `kind` is edge, external, internal or unresolved.
+
+    `likely-many` (Rust trait calls with several impls) draws a likely edge to each id in the
+    comma-separated `target`.
+    """
 
     @property
     def kind(self) -> str: ...
@@ -69,7 +75,12 @@ class LanguageParser(Protocol):
     ) -> CallResolver: ...
 
 
-LANGUAGES: tuple[LanguageParser, ...] = (PythonLanguage(), JavaLanguage())
+LANGUAGES: tuple[LanguageParser, ...] = (
+    PythonLanguage(),
+    JavaLanguage(),
+    CSharpLanguage(),
+    RustLanguage(),
+)
 NAMES: tuple[str, ...] = tuple(lang.name for lang in LANGUAGES)
 
 

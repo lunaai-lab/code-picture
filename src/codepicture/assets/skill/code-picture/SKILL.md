@@ -1,6 +1,6 @@
 ---
 name: code-picture
-description: Draw a call-graph picture of the current code changes (Python, Java) with the codepicture CLI. Use only when the user types /code-picture.
+description: Draw a call-graph picture of the current code changes (Python, Java, C#, Rust) with the codepicture CLI. Use only when the user types /code-picture.
 argument-hint: "[map] [--base REF] [--style clean|sketch] [--open] ..."
 disable-model-invocation: true
 allowed-tools: Bash(codepicture *)

@@ -77,11 +77,13 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
 ## Constraints that aren't obvious
 
 - **No runtime dependencies.** `dependencies = []` must stay empty; JS ships as package data.
-  Language parsers are optional extras (`[java]`, `[all]`: tree-sitter, pinned exactly), kept
+  Language parsers are optional extras (`[java]`, `[csharp]`, `[rust]`, `[all]`: tree-sitter, pinned exactly), kept
   in step with `.github/security/requirements-extras.in` (hash-locked for the test matrix).
   Never import tree-sitter at module level: the core-only `test-core` CI job checks that
-  missing extras skip files with a hint. Java = `languages/java.py` + the shared
-  `languages/typed.py` resolver (reused by C#/Rust); fixtures in `tests/fixtures/java/`.
+  missing extras skip files with a hint. Java = `languages/java.py`, C# = `languages/csharp.py`,
+  both on `languages/treesitter.py` (base) and the shared
+  `languages/typed.py` resolver; Rust = `languages/rust.py` (same base, own path resolver;
+  `likely-many` outcomes draw one likely edge per trait impl); fixtures in `tests/fixtures/<lang>/`.
 - **Mermaid bundle is pinned twice**: `MERMAID_SHA256` in `scripts/update_mermaid.py` and in
   `src/codepicture/render/html.py`. Upgrade only via `scripts/update_mermaid.py` (see its docstring).
 - **Workflows**: every action pinned to a full commit SHA, no `pull_request_target`, top-level

@@ -14,6 +14,19 @@ when one exists for that version.
   coloured arrows labelled by what is called (`git`, `requests.get`, `$HOME`). The HTML
   adds a legend entry per category and an External interactions table with `file:line`.
   On by default; `--no-external` or `external = false` turns it off. See ADR 0007.
+- Rust support through the optional `codepicture[rust]` extra (tree-sitter-rust 0.24.2):
+  module paths from files (`mod.rs`, `lib.rs`, `main.rs`, workspace crates) and inline `mod`,
+  `use` trees with aliases and globs, `crate::`/`self::`/`super::`, `impl` blocks, `Self::`,
+  trait default methods, locals typed by `let x: T`, struct literals and `T::new()`. Trait calls
+  with more than one impl draw one dashed "likely" edge per impl. Macros and `#[path]` are not
+  followed. Default exclude `**/target/`.
+- C# support through the optional `codepicture[csharp]` extra (tree-sitter-c-sharp 0.25.0):
+  block and file-scoped namespaces, `partial` classes as one type, `using`/`using static`/
+  aliases, parent-namespace lookup, `base.`/`: base(...)`, declared types (incl. properties,
+  `foreach`, `catch`, `out var`, record parameters), merged overloads. Default excludes
+  `**/bin/`, `**/obj/`, `*.Designer.cs`, `*.g.cs`, `*.g.i.cs`, `*.generated.cs`.
+- Shared tree-sitter base (`languages/treesitter.py`) for Java, C# and Rust.
+
 - Java support through the optional `codepicture[java]` extra (tree-sitter 0.27.0,
   tree-sitter-java 0.23.5; the core still has no dependencies). Per ADR 0005: file boxes,
   native qualified ids, merged overloads, declared-type resolution, `.java` files skipped

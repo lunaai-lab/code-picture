@@ -49,3 +49,32 @@ def test_map_hint_when_java_extra_missing(
     repo.commit()
     assert main(["map", str(repo.root)]) == 0
     assert "%% 1 Java file skipped: install `codepicture[java]`" in capsys.readouterr().out
+
+
+def test_csharp_missing_extra_hint() -> None:
+    from codepicture.languages.csharp import CSharpLanguage
+
+    def missing() -> object:
+        raise ImportError
+
+    files = {"src/A.cs": b"class A { }\n", "src/B.cs": b"class B { }\n"}
+    lang = CSharpLanguage(loader=missing)
+    graph = build_graph(files, exclude=(), src_roots=(), denylist=frozenset(), languages=(lang,))
+    assert graph.notes == ["2 C# files skipped: install `codepicture[csharp]`"]
+
+
+def test_rust_missing_extra_hint() -> None:
+    from codepicture.languages.rust import RustLanguage
+
+    def missing() -> object:
+        raise ImportError
+
+    lang = RustLanguage(loader=missing)
+    graph = build_graph(
+        {"src/main.rs": b"fn main() {}\n"},
+        exclude=(),
+        src_roots=(),
+        denylist=frozenset(),
+        languages=(lang,),
+    )
+    assert graph.notes == ["1 Rust file skipped: install `codepicture[rust]`"]

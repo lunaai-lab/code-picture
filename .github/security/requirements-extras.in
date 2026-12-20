@@ -3,3 +3,5 @@
 #   uv pip compile .github/security/requirements-extras.in --generate-hashes --universal --python-version 3.11 -o .github/security/requirements-extras.txt
 tree-sitter==0.27.0
 tree-sitter-java==0.23.5
+tree-sitter-c-sharp==0.25.0
+tree-sitter-rust==0.24.2

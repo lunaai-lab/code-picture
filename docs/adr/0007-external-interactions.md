@@ -66,8 +66,8 @@ function itself.
 ## Decision 3: Python first
 
 Detection is part of the language interface (`CallResolver.external_use`). Python
-implements it; Java (shipped meanwhile) and later C# and Rust (ADR 0005) return nothing
-until they add their own tables (for example `java.net.http`, `ProcessBuilder`,
+implements it; Java, C# and Rust (ADR 0005, shipped meanwhile) return nothing until they
+add their own tables (for example `java.net.http`, `ProcessBuilder`,
 `System.Diagnostics.Process`, `std::process::Command`) through the same categories, icons
 and colours.
 

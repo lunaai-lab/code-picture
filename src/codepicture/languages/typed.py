@@ -57,6 +57,7 @@ class TypedResolver:
     """Resolve calls for one typed language over all of its parsed files."""
 
     separator = "."  # between package, type and member in ids
+    parent_packages = False  # C#: code in A.B also sees types declared in namespace A
 
     def __init__(self, modules: dict[str, ModuleInfo], denylist: frozenset[str]) -> None:
         self.modules = modules
@@ -146,9 +147,11 @@ class TypedResolver:
         binding = info.imports.get(name)
         if binding is not None:
             return binding.target if binding.target in self.types else ""
-        local = f"{info.package}.{name}" if info.package else name
-        if local in self.types:
-            return local
+        package = self.types[context].package if context in self.types else info.package
+        for scope in self._scopes(package):
+            candidate = f"{scope}.{name}" if scope else name
+            if candidate in self.types:
+                return candidate
         for package in info.star_imports:
             candidate = f"{package}.{name}" if package else name
             if candidate in self.types:
@@ -167,6 +170,12 @@ class TypedResolver:
             ]
             self._direct[type_id] = cached
         return cached
+
+    def _scopes(self, package: str) -> list[str]:
+        if not self.parent_packages:
+            return [package]
+        parts = package.split(".") if package else []
+        return [".".join(parts[:cut]) for cut in range(len(parts), -1, -1)]
 
     def _bases(self, type_id: str) -> list[str]:
         """Repo base types of `type_id`, nearest first (transitively); external ones dropped."""

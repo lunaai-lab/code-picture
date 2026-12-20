@@ -85,6 +85,9 @@ release. Report bugs in [GitHub issues](https://github.com/lunaai-lab/code-pictu
 - **Dashed "likely" edges can be wrong.** A method call on an object of unknown type is
   linked to the only method with that name in the repo, which may belong to another class.
 - **Return types marked `~` are guessed** from `return` statements, not checked.
+- **External interactions are matched by library name.** A call on a client object of
+  unknown type (`session.get(url)`) is not marked; the call that creates it
+  (`requests.Session()`) is. Internal wrapper libraries are not recognised.
 - **Files your Python cannot parse are skipped** (syntax errors, or syntax newer than the
   Python that runs `codepicture`). They are named in the footer. Install with the newest
   Python your code needs.

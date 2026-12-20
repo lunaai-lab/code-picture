@@ -7,6 +7,8 @@
     python3 install.py --wheel FILE            install a downloaded wheel (offline; checked
                                                against SHA256SUMS next to it when present)
     python3 install.py --upgrade               move to the latest release (no-op when current)
+    python3 install.py --extras java,rust      also install the Java/C#/Rust parsers (any of
+                                               java, csharp, rust, all; `none` removes them)
     python3 install.py --uninstall             remove the CLI, its launcher and its PATH entry
 
 Options: --home DIR, --bin-dir DIR, --no-modify-path (Windows), --force, --quiet.
@@ -32,6 +34,13 @@ its own asset.
 Stdlib only, Python 3.11+. The wheel has no dependencies, so pip installs it with
 --no-index: nothing is fetched from PyPI. The only downloads are a release's SHA256SUMS and
 archive (or wheel) from github.com, and only when there is no local wheel to install.
+
+Language extras (--extras): the Java, C# and Rust parsers are tree-sitter wheels from PyPI.
+Their exact pins come from the codepicture wheel's own metadata (Requires-Dist ...; extra ==
+"java"), and their SHA-256 hashes from requirements-extras.txt, which each release archive
+ships next to the wheel (covered by its SHA256SUMS). pip installs them into the private venv
+with --require-hashes --only-binary :all: --no-deps, so a download that does not match the
+lock is refused and nothing is built from source. --upgrade keeps the recorded extras.
 """
 
 from __future__ import annotations
@@ -67,6 +76,12 @@ MARKER = "codepicture launcher, managed by install.py"
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 WHEEL_RE = re.compile(r"^codepicture-(\d+\.\d+\.\d+)-py3-none-any\.whl$")
 ZIP_RE = re.compile(r"^codepicture-(\d+\.\d+\.\d+)\.zip$")
+# Hash lock for the language extras, shipped in each release archive next to the wheel.
+EXTRAS_LOCK = "requirements-extras.txt"
+EXTRA_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+EXTRA_REQ_RE = re.compile(
+    r"^([A-Za-z0-9][A-Za-z0-9._-]*)\s*==\s*([^\s;]+)\s*;\s*extra\s*==\s*[\"']([^\"']+)[\"']\s*$"
+)
 # A wheel is far smaller; this only stops a broken archive from filling memory.
 MAX_WHEEL_BYTES = 64 * 1024 * 1024
 USER_AGENT = "codepicture-installer"
@@ -301,6 +316,21 @@ def wheel_from_zip(data: bytes, version: str) -> bytes:
         raise InstallError(f"the release archive is not a valid zip: {exc}") from None
 
 
+def lock_from_zip(data: bytes, version: str) -> bytes | None:
+    """codepicture-X.Y.Z/requirements-extras.txt from a release zip, None when it has none."""
+    member = f"{PACKAGE}-{version}/{EXTRAS_LOCK}"
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            info = zf.getinfo(member)
+            if info.file_size > MAX_WHEEL_BYTES:
+                raise InstallError(f"{member} in the release archive is too large")
+            return zf.read(info)
+    except KeyError:
+        return None
+    except zipfile.BadZipFile as exc:
+        raise InstallError(f"the release archive is not a valid zip: {exc}") from None
+
+
 @dataclass
 class Package:
     """A verified wheel on disk, ready to install."""
@@ -309,6 +339,10 @@ class Package:
     version: str
     source: str
     verified: bool
+    # requirements-extras.txt of the same release, if it has one, and whether its SHA-256
+    # was checked (release zip, or listed in the SHA256SUMS next to a local wheel).
+    extras_lock: Path | None = None
+    lock_verified: bool = False
 
 
 def fetch_release(version: str | None, dest: Path, fetch: Fetch) -> Package:
@@ -326,11 +360,23 @@ def fetch_release(version: str | None, dest: Path, fetch: Fetch) -> Package:
     data = fetch(url)
     if sha256_bytes(data) != sums[name]:
         raise InstallError(f"checksum mismatch for {name}; the download is not the release asset")
+    lock: Path | None = None
     if archive:
+        lock_data = lock_from_zip(data, found)
+        if lock_data is not None:
+            lock = dest / EXTRAS_LOCK
+            lock.write_bytes(lock_data)
         data = wheel_from_zip(data, found)
     path = dest / wheel_name(found)
     path.write_bytes(data)
-    return Package(path=path, version=found, source=url, verified=True)
+    return Package(
+        path=path,
+        version=found,
+        source=url,
+        verified=True,
+        extras_lock=lock,
+        lock_verified=lock is not None,
+    )
 
 
 def bundled_wheel(folder: Path) -> Path | None:
@@ -353,10 +399,10 @@ def local_wheel(wheel: Path, checksums: Path | None) -> Package:
         raise UsageError(f"{wheel} does not exist")
     sums_path = checksums or wheel.with_name("SHA256SUMS")
     verified = False
+    sums: dict[str, str] = {}
     if sums_path.is_file():
-        want = parse_checksums(sums_path.read_text(encoding="utf-8", errors="replace")).get(
-            wheel.name
-        )
+        sums = parse_checksums(sums_path.read_text(encoding="utf-8", errors="replace"))
+        want = sums.get(wheel.name)
         if want is None:
             raise InstallError(f"{wheel.name} is not listed in {sums_path}")
         if sha256_bytes(wheel.read_bytes()) != want:
@@ -364,9 +410,118 @@ def local_wheel(wheel: Path, checksums: Path | None) -> Package:
         verified = True
     elif checksums is not None:
         raise UsageError(f"{checksums} does not exist")
+    lock: Path | None = wheel.with_name(EXTRAS_LOCK)
+    lock_verified = False
+    if lock is not None and lock.is_file():
+        want = sums.get(EXTRAS_LOCK)
+        if want is not None:
+            if sha256_bytes(lock.read_bytes()) != want:
+                raise InstallError(f"checksum mismatch for {lock} (checked against {sums_path})")
+            lock_verified = True
+        lock = lock.resolve()
+    else:
+        lock = None
     return Package(
-        path=wheel.resolve(), version=m.group(1), source=str(wheel.resolve()), verified=verified
+        path=wheel.resolve(),
+        version=m.group(1),
+        source=str(wheel.resolve()),
+        verified=verified,
+        extras_lock=lock,
+        lock_verified=lock_verified,
     )
+
+
+# ---- language extras ------------------------------------------------------------------------------
+
+
+def normalize_name(name: str) -> str:
+    """PEP 503 project name: tree_sitter.Java -> tree-sitter-java."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def parse_extras(value: str) -> list[str]:
+    """`--extras java, Rust` -> ["java", "rust"]; `none` or empty -> []."""
+    names = sorted({part.strip().lower() for part in value.split(",") if part.strip()})
+    if names == ["none"]:
+        return []
+    for name in names:
+        if not EXTRA_RE.match(name):
+            raise UsageError(f"--extras: {name!r} is not an extra name (e.g. java,csharp,rust)")
+    return names
+
+
+def wheel_extras(wheel: Path) -> dict[str, dict[str, str]]:
+    """{extra: {project: version}} from the wheel's METADATA (Provides-Extra, Requires-Dist)."""
+    try:
+        with zipfile.ZipFile(wheel) as zf:
+            names = [n for n in zf.namelist() if re.fullmatch(r"[^/]+\.dist-info/METADATA", n)]
+            if len(names) != 1:
+                raise InstallError(f"{wheel.name} has no single .dist-info/METADATA")
+            text = zf.read(names[0]).decode("utf-8", errors="replace")
+    except zipfile.BadZipFile as exc:
+        raise InstallError(f"{wheel.name} is not a valid wheel: {exc}") from None
+    extras: dict[str, dict[str, str]] = {}
+    for line in text.splitlines():
+        key, _, value = line.partition(":")
+        if key == "Provides-Extra":
+            extras.setdefault(value.strip(), {})
+        elif key == "Requires-Dist" and "extra" in value:
+            m = EXTRA_REQ_RE.match(value.strip())
+            if not m:
+                raise InstallError(f"{wheel.name}: cannot pin {value.strip()!r} exactly")
+            extras.setdefault(m.group(3), {})[normalize_name(m.group(1))] = m.group(2)
+    return extras
+
+
+def parse_lock(text: str) -> dict[str, tuple[str, list[str]]]:
+    """A `--generate-hashes` requirements file as {project: (version, [sha256 hex, ...])}."""
+    out: dict[str, tuple[str, list[str]]] = {}
+    for raw in text.replace("\\\r\n", " ").replace("\\\n", " ").splitlines():
+        line = re.sub(r"(^|\s)#.*$", "", raw).strip()
+        if not line:
+            continue
+        first, *rest = line.split()
+        name, sep, version = first.partition("==")
+        if not sep:
+            raise InstallError(f"{EXTRAS_LOCK}: {first!r} is not pinned with ==")
+        hashes = [h.removeprefix("--hash=sha256:") for h in rest if h.startswith("--hash=sha256:")]
+        if not hashes or len(hashes) != len(rest):
+            raise InstallError(f"{EXTRAS_LOCK}: {first} needs --hash=sha256:... entries only")
+        out[normalize_name(name)] = (version, hashes)
+    return out
+
+
+def extras_requirements(extras: Sequence[str], package: Package) -> str:
+    """The hash-locked requirements for the chosen extras, as a pip -r file."""
+    available = wheel_extras(package.path)
+    unknown = [e for e in extras if e not in available]
+    if unknown:
+        offered = ", ".join(sorted(available)) or "none"
+        raise UsageError(
+            f"codepicture {package.version} has no extra {', '.join(unknown)} (offers: {offered})"
+        )
+    if package.extras_lock is None:
+        raise InstallError(
+            f"codepicture {package.version} has no {EXTRAS_LOCK} next to its wheel, so its "
+            "language extras cannot be installed hash-checked; use a newer release, or "
+            "install without --extras"
+        )
+    lock = parse_lock(package.extras_lock.read_text(encoding="utf-8", errors="replace"))
+    pins: dict[str, str] = {}
+    for extra in extras:
+        pins.update(available[extra])
+    lines = []
+    for name, version in sorted(pins.items()):
+        locked = lock.get(name)
+        if locked is None or locked[0] != version:
+            raise InstallError(f"{EXTRAS_LOCK} does not lock {name}=={version}")
+        lines.append(" ".join([f"{name}=={version}", *(f"--hash=sha256:{h}" for h in locked[1])]))
+    return "".join(f"{line}\n" for line in lines)
+
+
+def extras_modules(requirements: str) -> list[str]:
+    """Import names of the locked projects (tree-sitter-c-sharp -> tree_sitter_c_sharp)."""
+    return [line.split("==")[0].replace("-", "_") for line in requirements.splitlines()]
 
 
 # ---- manifest -------------------------------------------------------------------------------------
@@ -381,6 +536,7 @@ class Manifest:
     components: list[str] = field(default_factory=lambda: list(COMPONENTS))
     source: str = ""
     installed_at: str = ""
+    extras: list[str] = field(default_factory=list)
 
     def to_json(self) -> str:
         data = {"schema": MANIFEST_SCHEMA, **self.__dict__}
@@ -406,6 +562,7 @@ def read_manifest(home: Path) -> Manifest | None:
             components=list(data.get("components", COMPONENTS)),
             source=str(data.get("source", "")),
             installed_at=str(data.get("installed_at", "")),
+            extras=[str(e) for e in data.get("extras", [])],
         )
     except KeyError as exc:
         raise InstallError(f"{path} is missing {exc}; remove {home} by hand") from None
@@ -432,11 +589,26 @@ def _fail(step: str, proc: subprocess.CompletedProcess[str]) -> InstallError:
             "\n  hint: this Python cannot create virtual environments. On Debian or Ubuntu run "
             "'sudo apt install python3-venv', then try again."
         )
+    elif "extras" in step:
+        hint = (
+            "\n  hint: the language extras are downloaded from PyPI (or your pip index) as "
+            "prebuilt wheels. Check the network, or install without --extras."
+        )
     return InstallError(f"{step} failed (exit {proc.returncode}):\n{detail}{hint}")
 
 
-def build_venv(home: Path, package: Package, python: str, runner: Runner, windows: bool) -> Path:
-    """Create a fresh venv next to any current one, install the wheel, and prove it runs."""
+def build_venv(
+    home: Path,
+    package: Package,
+    python: str,
+    runner: Runner,
+    windows: bool,
+    extras: str = "",
+) -> Path:
+    """Create a fresh venv next to any current one, install the wheel, and prove it runs.
+
+    extras is a hash-locked requirements file (extras_requirements) or empty.
+    """
     home.mkdir(parents=True, exist_ok=True)
     venv = Path(tempfile.mkdtemp(prefix=f"venv-{package.version}-", dir=home))
     try:
@@ -448,6 +620,20 @@ def build_venv(home: Path, package: Package, python: str, runner: Runner, window
         proc = runner([*pip, "--disable-pip-version-check", "--quiet", str(package.path)])
         if proc.returncode != 0:
             raise _fail("pip install", proc)
+        if extras:
+            reqs = venv / "codepicture-extras.txt"
+            reqs.write_text(extras, encoding="utf-8")
+            locked = ["--require-hashes", "--only-binary", ":all:", "--no-deps", "--no-input"]
+            proc = runner(
+                [py, "-m", "pip", "install", *locked, "--disable-pip-version-check", "--quiet"]
+                + ["-r", str(reqs)]
+            )
+            if proc.returncode != 0:
+                raise _fail("pip install of the language extras", proc)
+            imports = f"import {', '.join(extras_modules(extras))}"
+            proc = runner([py, "-I", "-c", imports])
+            if proc.returncode != 0:
+                raise _fail("loading the language extras", proc)
         proc = runner([py, "-I", "-m", PACKAGE, "--version"])
         want = f"{PACKAGE} {package.version}"
         if proc.returncode != 0 or proc.stdout.strip() != want:
@@ -500,10 +686,14 @@ def do_install(args: argparse.Namespace, ctx: Context, *, upgrade: bool) -> int:
     current = read_manifest(ctx.home)
     if upgrade and current is None:
         raise UsageError(f"codepicture is not installed in {ctx.home}; run without --upgrade")
+    if args.extras is not None:
+        extras = parse_extras(args.extras)
+    else:
+        extras = current.extras if current else []
     with tempfile.TemporaryDirectory(prefix="codepicture-install-") as td:
         package = resolve_package(args, ctx, Path(td))
         if current is not None and not args.force:
-            if package.version == current.version:
+            if package.version == current.version and extras == current.extras:
                 ctx.out(f"codepicture {current.version} is already installed (--force reinstalls)")
                 return 0
             if upgrade and version_key(package.version) < version_key(current.version):
@@ -513,8 +703,12 @@ def do_install(args: argparse.Namespace, ctx: Context, *, upgrade: bool) -> int:
                 )
         if not package.verified:
             ctx.out(f"warning: no SHA256SUMS next to {package.path.name}; checksum not verified")
-        ctx.out(f"Installing codepicture {package.version} into {ctx.home}")
-        venv = build_venv(ctx.home, package, ctx.python, ctx.runner, ctx.windows)
+        requirements = extras_requirements(extras, package) if extras else ""
+        if extras and not package.lock_verified:
+            ctx.out(f"warning: {EXTRAS_LOCK} is not listed in SHA256SUMS; checksum not verified")
+        with_extras = f" with extras {', '.join(extras)}" if extras else ""
+        ctx.out(f"Installing codepicture {package.version}{with_extras} into {ctx.home}")
+        venv = build_venv(ctx.home, package, ctx.python, ctx.runner, ctx.windows, requirements)
     launcher = launcher_path(ctx.bin_dir, ctx.windows)
     try:
         write_launcher(launcher, venv_python(venv, ctx.windows), ctx.windows)
@@ -535,11 +729,12 @@ def do_install(args: argparse.Namespace, ctx: Context, *, upgrade: bool) -> int:
         components=current.components if current else list(COMPONENTS),
         source=package.source,
         installed_at=datetime.now(UTC).replace(microsecond=0).isoformat(),
+        extras=extras,
     )
     write_manifest(ctx.home, manifest)
     remove_old_venvs(ctx.home, venv)
     was = f" (was {current.version})" if current and current.version != package.version else ""
-    ctx.out(f"Installed codepicture {package.version}{was}: {launcher}")
+    ctx.out(f"Installed codepicture {package.version}{was}{with_extras}: {launcher}")
     on_path = path_contains(ctx.environ.get("PATH", ""), ctx.bin_dir)
     if path_added and not on_path:
         ctx.out(f"Added {ctx.bin_dir} to your user PATH. Open a new terminal to use `codepicture`.")
@@ -603,6 +798,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     src.add_argument("--wheel", metavar="FILE", help="install this wheel instead of downloading")
     parser.add_argument("--checksums", metavar="FILE", help="SHA256SUMS for --wheel")
+    parser.add_argument(
+        "--extras",
+        metavar="LIST",
+        help="language parsers to add from PyPI, hash-checked: java,csharp,rust or all; "
+        "none removes them (default: keep what is installed)",
+    )
     parser.add_argument("--home", metavar="DIR", help="install folder (env CODEPICTURE_HOME)")
     parser.add_argument(
         "--bin-dir", metavar="DIR", help="launcher folder (env CODEPICTURE_BIN_DIR)"
@@ -638,8 +839,8 @@ def main(
             raise UsageError(f"--version must look like 1.2.3, got {args.version!r}")
         if args.checksums and not args.wheel:
             raise UsageError("--checksums only goes with --wheel")
-        if args.uninstall and (args.version or args.wheel or args.force):
-            raise UsageError("--uninstall takes no --version, --wheel or --force")
+        if args.uninstall and (args.version or args.wheel or args.force or args.extras):
+            raise UsageError("--uninstall takes no --version, --wheel, --extras or --force")
         home = Path(args.home) if args.home else default_home(env, win, Path.home())
         home = home.expanduser().resolve()
         bin_dir = (

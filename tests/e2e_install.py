@@ -10,7 +10,9 @@ DIST_DIR holds the freshly built wheel. The script then, in a throwaway home fol
   3. checks that --upgrade is a no-op on the same version and --upgrade --force reinstalls,
   4. builds a release archive (make_bundle.py), unpacks it and installs from its folder with
      no arguments: the bundled wheel, checked against the bundled SHA256SUMS, no download,
-  5. with --network: installs the latest GitHub Release into a second home,
+  5. with --network: installs the latest GitHub Release into a second home, and installs the
+     unpacked archive with --extras all (hash-checked tree-sitter wheels from PyPI), draws
+     the Java, C# and Rust fixtures with it, and checks that --upgrade --force keeps them,
   6. uninstalls them and checks that no files, launcher or PATH entry are left.
 """
 
@@ -159,6 +161,28 @@ def main() -> int:
             check(proc.returncode == 0, "upgrade from GitHub is a no-op on the latest release")
             proc = run(wrapper("--uninstall", *net))
             check(proc.returncode == 0 and not (tmp / "net").exists(), "release uninstalled")
+
+            ext = ["--home", str(tmp / "ext"), "--bin-dir", str(tmp / "extbin"), "--no-modify-path"]
+            extlauncher = tmp / "extbin" / launcher.name
+            proc = run(wrapper("--extras", "all", *ext, folder=bundle))
+            check(
+                proc.returncode == 0 and "with extras all" in proc.stdout,
+                "install from the unpacked archive with --extras all",
+            )
+            check("not verified" not in proc.stdout, "extras lock checked against SHA256SUMS")
+            proc = run(wrapper("--upgrade", "--force", "--wheel", str(bundle / wheel.name), *ext))
+            check(proc.returncode == 0 and "with extras all" in proc.stdout, "upgrade keeps extras")
+            for lang in ("java", "csharp", "rust"):
+                fixture = ROOT / "tests" / "fixtures" / lang
+                proc = run([str(extlauncher), "map", str(fixture), "--format", "mermaid"])
+                check(
+                    proc.returncode == 0
+                    and "flowchart" in proc.stdout
+                    and "skipped: install" not in proc.stdout,
+                    f"{lang} fixture drawn with the installed extras",
+                )
+            proc = run(wrapper("--uninstall", *ext))
+            check(proc.returncode == 0 and not (tmp / "ext").exists(), "extras install uninstalled")
     print("installer end-to-end: all checks passed")
     return 0
 

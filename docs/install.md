@@ -16,6 +16,7 @@ the same `codepicture-X.Y.Z/` folder:
 | `install.py`, `install.sh`, `install.ps1` | This installer and its wrappers |
 | `codepicture-X.Y.Z-py3-none-any.whl` | The package |
 | `codepicture-X.Y.Z.tar.gz` | The source distribution |
+| `requirements-extras.txt` | Hash lock of the Java, C# and Rust parsers, read by `--extras` |
 | `README.md` | Install, use, upgrade, uninstall, and the known issues of that release |
 | `LICENSE`, `SHA256SUMS` | MIT license; checksums of the files above |
 
@@ -56,14 +57,16 @@ From a checkout (no wheel next to the script, so it downloads the latest release
 | (none) | Install the wheel next to `install.py` (an unpacked archive), checked against the `SHA256SUMS` beside it. With no wheel there, download the latest release |
 | `--version X.Y.Z` | Download and install that release |
 | `--wheel FILE` | Install a wheel you already have (offline). Checked against `SHA256SUMS` next to it, or `--checksums FILE`; without one it warns that it could not verify |
-| `--upgrade` | Needs an existing install. No-op when already on that version; refuses to go back a version without `--force` |
+| `--extras LIST` | Also install language parsers: any of `java`, `csharp`, `rust`, or `all` (comma-separated). `none` removes them. Without the flag, the extras already installed are kept. Same version with other extras reinstalls without `--force` |
+| `--upgrade` | Needs an existing install. No-op when already on that version (and extras); refuses to go back a version without `--force` |
 | `--uninstall` | Removes the launcher, the private venv, the install record and (Windows) the PATH entry it added |
 | `--force` | Reinstall the same version, or downgrade |
 | `--home DIR`, `--bin-dir DIR` | Install somewhere else (also `CODEPICTURE_HOME`, `CODEPICTURE_BIN_DIR`) |
 | `--no-modify-path` | Windows: do not add the launcher folder to the user PATH |
 | `--quiet` | Print errors only |
 
-Exit codes: `0` ok, `1` install failed (download, checksum, venv or pip), `2` usage error.
+Exit codes: `0` ok, `1` install failed (download, checksum, venv or pip), `2` usage error
+(including an extra the release does not offer).
 
 ## What it does
 
@@ -79,8 +82,9 @@ Exit codes: `0` ok, `1` install failed (download, checksum, venv or pip), `2` us
    installs the wheel with `pip --no-index --no-deps`. The package has no dependencies, so
    nothing comes from PyPI. It then runs `python -I -m codepicture --version` and checks the
    output before switching over.
+   With `--extras` (or extras recorded by an earlier install), see [Language extras](#language-extras).
 3. Writes the launcher, then `<home>/install.json` (version, venv, launcher, PATH entry,
-   components), then deletes older venvs. A failure before the launcher is written leaves the
+   components, extras), then deletes older venvs. A failure before the launcher is written leaves the
    previous install untouched.
 
 | | macOS / Linux | Windows |
@@ -93,10 +97,39 @@ The launcher runs `<venv python> -I -m codepicture`. Isolated mode means a repos
 analyse can never shadow the package or the standard library with its own files (for example a
 `codepicture/` or `ast.py` in the folder you run it from), and `PYTHON*` variables are ignored.
 
+## Language extras
+
+Java, C# and Rust are parsed with tree-sitter, which ships as platform wheels on PyPI
+(`tree-sitter` plus one grammar per language). `--extras java,rust` installs them into the
+same private venv, after the codepicture wheel:
+
+1. **Pins** come from the codepicture wheel's own metadata (`Requires-Dist: tree-sitter-java==0.23.5;
+   extra == 'java'`), so they always match the version being installed. A requirement that is
+   not an exact `==` pin is refused.
+2. **Hashes** come from `requirements-extras.txt`, the `uv pip compile --generate-hashes
+   --universal` lock that CI tests with (`.github/security/requirements-extras.txt`). Each
+   release archive ships it next to the wheel, covered by the archive's `SHA256SUMS`; on
+   `--upgrade`/`--version` it is read out of the checked zip. A pin missing from the lock, or
+   locked at another version, stops the install. Releases without the file cannot install
+   extras.
+3. The installer writes the selected pins with their hashes to `<venv>/codepicture-extras.txt`
+   and runs `pip install --require-hashes --only-binary :all: --no-deps -r` on it: every
+   download must match a locked hash, nothing is built from source, and nothing unpinned is
+   pulled in. pip uses your normal index settings (`PIP_INDEX_URL`, `pip.conf`), so a mirror
+   works; the hashes still have to match.
+4. It imports each module (`python -I -c "import tree_sitter, tree_sitter_java"`) before
+   switching over. Any failure leaves the previous install untouched.
+
+`install.json` records `extras`; `--upgrade` and a plain re-run reuse them. `--extras none`
+rebuilds the venv without them. Needs network access to PyPI (or your index) and a platform
+with prebuilt tree-sitter wheels.
+
 ## Safety rules
 
-- Downloads only from `https://github.com/lunaai-lab/code-picture/releases/` (enforced in
-  code). This is an explicit opt-in command; the CLI itself still makes no network calls.
+- `install.py` itself downloads only from `https://github.com/lunaai-lab/code-picture/releases/`
+  (enforced in code). With `--extras`, pip downloads the locked tree-sitter wheels from PyPI
+  or your configured index, hash-checked. This is an explicit opt-in command; the CLI itself
+  still makes no network calls.
 - `SHA256SUMS` comes from the same release, so the check catches corrupted or truncated
   downloads, not a compromised release. To check provenance as well, verify the archive with
   `gh attestation verify codepicture-X.Y.Z.zip --repo lunaai-lab/code-picture` before you
@@ -120,5 +153,7 @@ recorded venv's Python the way the launcher does.
 install. The `installer` CI job runs `tests/e2e_install.py` on Ubuntu, macOS and Windows with
 Python 3.11 and 3.14. It goes through the wrappers with a freshly built wheel, checks the
 Windows PATH entry, builds a release archive and installs from its unpacked folder with no
-arguments, and installs and removes the latest GitHub Release. The release job also installs
+arguments, and installs and removes the latest GitHub Release. It also installs the unpacked
+archive with `--extras all` from PyPI, checks that `--upgrade --force` keeps the extras, and
+draws the Java, C# and Rust test fixtures with that install. The release job also installs
 from each unpacked archive before publishing.

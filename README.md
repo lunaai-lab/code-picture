@@ -63,7 +63,9 @@ codepicture help                                   # version, commands and their
 ```
 
 `install.py` puts a `codepicture` launcher on your PATH (macOS, Linux, Windows) and also
-takes `--upgrade` (downloads the latest release) and `--uninstall`. The archive also holds the
+takes `--upgrade` (downloads the latest release) and `--uninstall`. For Java, C# or Rust add
+`--extras java,csharp,rust` (or `all`): the tree-sitter parsers come from PyPI, pinned and
+hash-checked, and `--upgrade` keeps them. The archive also holds the
 wheel, so `pip install codepicture-X.Y.Z-py3-none-any.whl` into an environment of your own
 works too. The `README.md` in the archive covers install, use, upgrade, uninstall and known
 issues. Details: [docs/install.md](docs/install.md).
@@ -83,9 +85,10 @@ release. Report bugs in [GitHub issues](https://github.com/lunaai-lab/code-pictu
 
 <!-- known-issues:start -->
 - **Python, Java, C# and Rust only.** SVG, PNG and PDF output are not released yet.
-- **Java, C# and Rust need the `codepicture[java]` / `[csharp]` / `[rust]` extras** (tree-sitter).
-  The installer sets up the core only, so those files are skipped with a footer hint; install
-  with `pip install "codepicture[all] @ <wheel>"` in an environment of your own for now.
+- **Java, C# and Rust need the language extras** (tree-sitter). Without them those files are
+  skipped with a footer hint. `install.py --extras java,csharp,rust` (or `all`) adds them as
+  pinned, hash-checked wheels downloaded from PyPI, so it needs network access to PyPI (or
+  your pip index) and a platform with prebuilt tree-sitter wheels.
 - **C# files with preprocessor branches** (`#if`) that don't parse as one tree are skipped.
 - **Rust macros and `#[path]` are not followed.** Items a macro generates, and calls inside
   macro arguments such as `vec![...]` or `println!(...)`, are not drawn; calls into them count
@@ -201,8 +204,9 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 One milestone and one PR per language, in priority order: **Java, C#, Rust**. See [ADR 0005](docs/adr/0005-java-csharp-rust-support.md).
 
 - Parsed with [tree-sitter](https://tree-sitter.github.io/tree-sitter/) through optional
-  extras: `pip install codepicture[java]`, `[csharp]`, `[rust]`, or `[all]`. Python keeps
-  stdlib `ast`, and the core keeps zero runtime dependencies.
+  extras: `python3 -I install.py --extras java,csharp,rust` (or `all`) with the installer, or
+  `pip install codepicture[java]`, `[csharp]`, `[rust]`, `[all]` in an environment of your own.
+  Python keeps stdlib `ast`, and the core keeps zero runtime dependencies.
 - Same diagram rules: one box per file, changed code plus one hop, 40-node cap.
 - Calls resolve through imports, base classes, and **declared types** (`Repo repo` or
   `var repo = new Repo()` makes `repo.save()` a solid edge). Overloads merge into one node.
@@ -212,7 +216,7 @@ One milestone and one PR per language, in priority order: **Java, C#, Rust**. Se
 **Java (shipped):**
 
 ```bash
-pip install "codepicture[java]"            # tree-sitter + tree-sitter-java, pinned
+python3 -I install.py --extras java       # or: pip install "codepicture[java]" (pinned)
 codepicture diff . --head WORKTREE         # .java and .py changes in one picture
 ```
 

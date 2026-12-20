@@ -27,6 +27,7 @@ EXPECTED = {
     "install.ps1",
     "install.py",
     "install.sh",
+    "requirements-extras.txt",
 }
 
 

@@ -6,6 +6,7 @@ Both archives hold one folder, codepicture-X.Y.Z/, with:
   codepicture-X.Y.Z-py3-none-any.whl   the package (what install.py installs)
   codepicture-X.Y.Z.tar.gz             the sdist (skipped with --no-sdist, for tests)
   install.py, install.sh, install.ps1  the installer and its wrappers (scripts/)
+  requirements-extras.txt              hash lock of the language extras (install.py --extras)
   README.md                            install, use, upgrade, uninstall, known issues
   LICENSE
   SHA256SUMS                           checksums of every file above (install.py uses it)
@@ -32,6 +33,8 @@ PACKAGE = "codepicture"
 START = "<!-- known-issues:start -->"
 END = "<!-- known-issues:end -->"
 SCRIPTS = ("install.py", "install.sh", "install.ps1")
+# The hash lock install.py --extras reads (same pins as the wheel's optional dependencies).
+EXTRAS_LOCK = ROOT / ".github" / "security" / "requirements-extras.txt"
 EXECUTABLE = {"install.sh", "install.py"}
 # 1980-01-01, the earliest time a zip can hold; tar gets the same.
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
@@ -69,6 +72,7 @@ def bundle_files(version: str, pkg_dir: Path, sdist: bool = True) -> dict[str, b
         files[name] = path.read_bytes()
     for name in SCRIPTS:
         files[name] = (ROOT / "scripts" / name).read_bytes()
+    files[EXTRAS_LOCK.name] = EXTRAS_LOCK.read_bytes()
     files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
     template = (ROOT / ".github" / "release" / "BUNDLE_README.md").read_text(encoding="utf-8")
     issues = known_issues((ROOT / "README.md").read_text(encoding="utf-8"))

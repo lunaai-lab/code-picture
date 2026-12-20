@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <script>try{const s=localStorage.getItem("cp-theme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s}catch{}</script>
 <title>CodePicture — See What a Python Pull Request Changes, as a Diagram</title>
-<meta name="description" content="CodePicture turns a Python pull request into a call-graph diagram: changed, added and deleted functions, their callers and callees. In development: CLI, Claude Code command and GitHub Action.">
+<meta name="description" content="CodePicture turns a Python pull request into a call-graph diagram: changed, added and deleted functions, their callers and callees. In development: CLI, /code-picture command for Claude Code and GitHub Copilot, and GitHub Action.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
 @layer reset, tokens, base, layout, components, utilities;
@@ -2093,7 +2093,7 @@
         <li>
           <a class="map-link" href="#release-v02">
             <strong>v0.2 · /code-picture</strong>
-            <small>Claude Code command</small>
+            <small>Claude Code and Copilot command</small>
           </a>
         </li>
         <li>
@@ -2136,7 +2136,7 @@
       <li class="tool-card"><h3>Working-tree view <span class="tag">v0.1</span></h3><p>Committed branch work plus staged, unstaged and new untracked <code>.py</code> files, compared with the default branch.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Repo map <span class="tag">v0.1</span></h3><p>A module-level graph of the whole repository, built from the same analysis.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Mermaid + zoomable HTML <span class="tag">v0.1</span></h3><p>Mermaid that GitHub renders natively, and an offline HTML page with zoom, fit and node search. <code>clean</code> or hand-drawn <code>sketch</code> style.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Claude Code command <span class="tag">v0.2</span></h3><p><code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3><code>/code-picture</code> command <span class="tag">v0.2</span></h3><p>In Claude Code or GitHub Copilot, <code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>GitHub Action <span class="tag">v0.3</span></h3><p>One sticky PR comment per pull request with the diagram, an unresolved-call count and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Java, C# and Rust <span class="tag">v0.4–v0.6</span></h3><p>The same diagrams for Java, then C#, then Rust, through optional <code>codepicture[java]</code>, <code>[csharp]</code> and <code>[rust]</code> extras built on tree-sitter.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">v0.7</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
@@ -2195,7 +2195,7 @@
         </li>
         <li id="release-v02" class="roadmap-item">
           <h3>v0.2 · <code>/code-picture</code> command <span class="tag">Planned</span></h3>
-          <p>A thin Claude Code skill that runs the CLI on your working tree, installed with <code>codepicture install-skill</code>.</p>
+          <p>One thin agent skill for Claude Code and GitHub Copilot that runs the CLI on your working tree, installed with <code>codepicture install-skill</code>.</p>
         </li>
         <li id="release-v03" class="roadmap-item">
           <h3>v0.3 · GitHub Action <span class="tag">Planned</span></h3>
@@ -2254,7 +2254,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
         </div>
       </figure>
 
-      <h3 id="claude-code">Claude Code command <span class="tag">v0.2</span></h3>
+      <h3 id="claude-code"><code>/code-picture</code> in Claude Code and Copilot <span class="tag">v0.2</span></h3>
       <figure class="code-block copyable">
         <figcaption id="cap-cc" class="code-head">
           <span>/code-picture</span>
@@ -2262,7 +2262,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
         </figcaption>
         <div class="code-body">
           <span class="copy">
-            <button type="button" class="copy-button" command="--copy" commandfor="code-cc" aria-label="Copy Claude Code command examples">
+            <button type="button" class="copy-button" command="--copy" commandfor="code-cc" aria-label="Copy /code-picture command examples">
               <svg class="ic-copy" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-copy"/></svg>
               <svg class="ic-check" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><use href="#ps-ic-check"/></svg>
             </button>
@@ -2274,7 +2274,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
 /code-picture map                    # repo map</code></pre>
         </div>
       </figure>
-      <p>The command only runs <code>codepicture</code>, only when you type it, and writes output to a temp folder, never into the repo.</p>
+      <p>The command only runs <code>codepicture</code>, only when you type it, and writes output to a temp folder, never into the repo. The same skill works in Claude Code, GitHub Copilot CLI and VS Code Copilot Chat.</p>
 
       <h3 id="action">GitHub Action <span class="tag">v0.3</span></h3>
       <ul>
@@ -2316,6 +2316,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0001-v0-scope-and-architecture.md">ADR 0001</a>: v0 scope and architecture.</li>
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0002-v0.1-implementation-decisions.md">ADR 0002</a>: v0.1 implementation decisions.</li>
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0003-local-worktree-and-claude-code-command.md">ADR 0003</a>: working-tree view, Claude Code command and release order.</li>
+        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0006-code-picture-for-claude-and-copilot.md">ADR 0006</a>: <code>/code-picture</code> in Claude Code and GitHub Copilot.</li>
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0005-java-csharp-rust-support.md">ADR 0005</a>: Java, C# and Rust support.</li>
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/plan/v0.1-implementation-plan.md">v0.1 implementation plan</a>.</li>
         <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/CHANGELOG.md">Changelog</a>.</li>

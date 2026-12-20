@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from codepicture.external import NETWORK, RUST, classify, first_string
 from codepicture.languages.treesitter import (
     TreeSitterLanguage,
     mark_overloads,
@@ -372,6 +373,7 @@ class _Extractor:
                 short(text(node)),
                 arg_text,
                 receiver_type,
+                first_string(text(args)) if args is not None else "",
             )
         )
 
@@ -412,8 +414,45 @@ class RustResolver:
     """Rust paths, `use` trees, `impl` blocks and traits (ADR 0005, Decision 4)."""
 
     def external_use(self, info: ModuleInfo, call: CallSite) -> ExternalUse | None:
-        """External-interaction detection (ADR 0007) is Python-only for now."""
-        return None
+        """External interactions (ADR 0007): paths through `use`, or a local's declared type."""
+        name = self.external_name(info, call)
+        if name.split(SEP, 1)[0].startswith("aws_sdk_"):
+            found: tuple[str, str] | None = (NETWORK, name)
+        else:
+            found = classify(name, call, RUST)
+        if found is None:
+            return None
+        category, detail = found
+        return ExternalUse(call.caller, category, detail, call.line, call.text)
+
+    def external_name(self, info: ModuleInfo, call: CallSite) -> str:
+        """`std::fs::read` for `fs::read(..)` after `use std::fs;`; "" for repo or unknown paths."""
+        if call.receiver not in (ReceiverKind.BARE, ReceiverKind.DOTTED, ReceiverKind.NEW):
+            return ""
+        symbol = self.symbols.get(call.caller)
+        context = (symbol.class_id or "") if symbol is not None else ""
+        if call.receiver is ReceiverKind.NEW:
+            parts = tuple(call.receiver_type.split(SEP))
+        elif call.receiver_type:
+            parts = (*call.receiver_type.split(SEP), call.method)
+        elif call.parts[0] == "self" and len(call.parts) == 3 and context in self.types:
+            field = self.types[context].fields.get(call.parts[1])
+            if field is None:
+                return ""
+            parts = (*field.split(SEP), call.method)
+        else:
+            parts = call.parts
+        if parts[0] in ("crate", "self", "super", "Self"):
+            return ""
+        if self.resolve_call(info, call).kind in ("edge", "likely-many"):
+            return ""
+        scope = self._scope_of(info, call.caller)
+        if self._known(self.resolve_path(SEP.join(parts[:-1]) or parts[0], info, scope, context)):
+            return ""  # a repo module or type
+        binding = info.imports.get(parts[0])
+        if binding is not None:
+            return _join(binding.target, *parts[1:])
+        return SEP.join(parts)
 
     def __init__(self, modules: dict[str, ModuleInfo], denylist: frozenset[str]) -> None:
         self.modules = modules

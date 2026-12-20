@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from codepicture.external import first_string
 from codepicture.languages.treesitter import (
     TreeSitterLanguage,
     mark_overloads,
@@ -108,6 +109,8 @@ class _Extractor:
         line = node.start_point[0] + 1
         if name.endswith(".*"):
             self.info.star_imports.append(name[:-2])
+            if static:
+                self.info.static_imports.append(name[:-2])
         else:
             local = name.rsplit(".", 1)[-1]
             self.info.imports[local] = ImportBinding(local, name, line)
@@ -310,6 +313,7 @@ class _Extractor:
                 short(text(node)),
                 arg_text,
                 receiver_type,
+                first_string(text(args)) if args is not None else "",
             )
         )
 

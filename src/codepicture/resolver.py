@@ -19,10 +19,12 @@ from enum import StrEnum
 
 from codepicture.config import is_excluded
 from codepicture.denylist import BUILTIN_NAMES
+from codepicture.external import classify
 from codepicture.models import (
     CallSite,
     Edge,
     EdgeKind,
+    ExternalUse,
     Graph,
     ModuleInfo,
     ReceiverKind,
@@ -255,6 +257,35 @@ class Resolver:
             return self._by_method_name(call.method)
         return Outcome("unresolved", reason=f"dynamic call {call.text}")
 
+    def external_name(self, info: ModuleInfo, call: CallSite) -> str:
+        """Fully qualified name of a call into code outside the repo, or "" if unknown.
+
+        Only names bound by an import (or builtins such as `open`) qualify; local
+        variables, parameters and repo definitions never do.
+        """
+        if call.receiver not in (ReceiverKind.BARE, ReceiverKind.DOTTED) or not call.parts:
+            return ""
+        first = call.parts[0]
+        if first in info.local_names.get(call.caller, set()) or first in info.local_defs.get(
+            call.caller, set()
+        ):
+            return ""
+        binding = info.imports.get(first)
+        if binding is not None:
+            target = ".".join([binding.target, *call.parts[1:]])
+        elif first in info.top_level or first not in BUILTIN_NAMES:
+            return ""
+        else:
+            target = ".".join(call.parts)
+        return target if self.lookup(target).kind is _Kind.EXTERNAL else ""
+
+    def external_use(self, info: ModuleInfo, call: CallSite) -> ExternalUse | None:
+        found = classify(self.external_name(info, call), call)
+        if found is None:
+            return None
+        category, detail = found
+        return ExternalUse(call.caller, category, detail, call.line, call.text)
+
 
 def _assign_module_names(
     paths: Iterable[str], roots: tuple[str, ...]
@@ -300,6 +331,14 @@ def build_graph(
                 graph.edge_args.setdefault(edge, []).append((call.line, call.args))
             elif outcome.kind == "unresolved":
                 graph.unresolved.append(Unresolved(call, info.path, outcome.reason))
+            if outcome.kind != "edge":
+                use = resolver.external_use(info, call)
+                if use is not None:
+                    graph.external.append(use)
+        for site in info.env_reads:
+            use = resolver.external_use(info, site)
+            if use is not None:
+                graph.external.append(use)
         for imported in info.imported_modules:
             target = _module_of(resolver, imported)
             if target and target != info.module:

@@ -22,8 +22,9 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
 > [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md),
 > [docs/adr/0003-local-worktree-and-claude-code-command.md](docs/adr/0003-local-worktree-and-claude-code-command.md) and
-> [docs/adr/0004-edge-labels.md](docs/adr/0004-edge-labels.md) and
-> [docs/adr/0006-code-picture-for-claude-and-copilot.md](docs/adr/0006-code-picture-for-claude-and-copilot.md),
+> [docs/adr/0004-edge-labels.md](docs/adr/0004-edge-labels.md),
+> [docs/adr/0006-code-picture-for-claude-and-copilot.md](docs/adr/0006-code-picture-for-claude-and-copilot.md) and
+> [docs/adr/0007-external-interactions.md](docs/adr/0007-external-interactions.md),
 > and the build blueprint lives in
 > [docs/plan/v0.1-implementation-plan.md](docs/plan/v0.1-implementation-plan.md).
 
@@ -232,6 +233,34 @@ cart.items, rate=0.2            <- arguments at the call site (first call, "+N m
 - On by default in Mermaid and HTML. Turn off with `--no-edge-labels` or
   `edge_labels = false`; the HTML also has a **Labels** toggle.
 
+### External interactions
+
+Code that leaves the program is highlighted so it stands out when you scan a picture
+([ADR 0007](docs/adr/0007-external-interactions.md)). Each category has one icon and one
+colour, the same in every diagram:
+
+| Icon | Category | Colour | Detected from |
+|------|----------|--------|---------------|
+| 🌐 | Network | blue | `requests`, `httpx`, `aiohttp`, `urllib.request`, `socket`, `http.client`, `smtplib`, `grpc`, `boto3`, `paramiko`, ... |
+| ⚙️ | External tool | purple | `subprocess.*`, `os.exec*`/`os.spawn*`, `asyncio.create_subprocess_exec`, `pexpect`, `webbrowser`; shows the program (`git`, `docker`) |
+| 💻 | Shell / script | magenta | `shell=True`, `os.system`, `os.popen`, `create_subprocess_shell`, or a program that is a shell (`bash`, `sh`, `pwsh`, `cmd`) or a script (`.sh`, `.ps1`, `.bat`) |
+| 📄 | File I/O | teal | `open()`, `os.remove`/`rename`/`mkdir`..., `shutil`, `tempfile`, `glob`, `zipfile`, `tarfile`, `Path.read_text()`/`write_text()`/... |
+| 🗄️ | Database | brown | `sqlite3`, `psycopg`, `asyncpg`, `pymysql`, `pyodbc`, `sqlalchemy.create_engine`, `pymongo`, `redis`, ... |
+| 🔑 | Environment | slate | `os.environ[...]`, `os.environ.get`, `os.getenv`, `os.putenv`, `dotenv`; shows the variable (`$API_TOKEN`) |
+
+- The function (or module, in the map) that makes the call gets the icons in front of its
+  name: `⚙️ 💻 build()`.
+- Each category in use gets one coloured hexagon in an "External interactions" box. A thick
+  arrow in the category colour runs from each function to it, labelled with what it touches
+  (`git`, `requests.get`, `$HOME`; at most three, then `+N more`).
+- The HTML legend lists the categories present, and an **External interactions** table
+  lists each one with its function, call and `file:line`. The footer counts them.
+- Names are resolved through the file's imports, so `import subprocess as sp; sp.run()`
+  counts and a repo module that happens to be called `requests` does not. Method calls on
+  objects of unknown type (`session.get(url)`) are not detected; the call that creates the
+  client (`requests.Session()`, `sqlite3.connect()`) is.
+- On by default. Turn off with `--no-external` or `external = false`.
+
 ## Interfaces
 
 ### CLI
@@ -254,6 +283,7 @@ codepicture --version
   --open                           # open the HTML in the default browser
   --no-untracked                   # WORKTREE: ignore new untracked .py files
   --no-edge-labels                 # hide call arguments and signatures on edges
+  --no-external                    # do not highlight network, process, shell, file, db, env
 ```
 
 `--base` defaults to `base` from config, then the remote default branch
@@ -313,6 +343,7 @@ src_roots      = []             # optional override; auto-detects "src/" + repo 
 base           = ""             # optional default --base; empty = auto-detect default branch
 untracked      = true           # WORKTREE: include new untracked .py files
 edge_labels    = true           # arguments and callee signature on call edges
+external       = true           # highlight network, process, shell, file, database, env
 languages      = []             # from milestone 4; empty = every installed language
 exclude_defaults = true         # from milestone 4; built-in excludes such as target/, obj/, *.g.cs
 ```

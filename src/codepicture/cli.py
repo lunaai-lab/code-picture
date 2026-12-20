@@ -55,6 +55,11 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="hide call arguments and signatures on edges",
     )
+    parser.add_argument(
+        "--no-external",
+        action="store_true",
+        help="do not highlight network, process, shell, file, database and env access",
+    )
 
 
 _HELP_FLAGS = ("-h", "-help", "--help")
@@ -203,6 +208,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             depth=getattr(args, "depth", None),
             untracked=False if args.no_untracked else None,
             edge_labels=False if args.no_edge_labels else None,
+            external=False if args.no_external else None,
         )
         if args.command == "diff":
             view = analyse_diff(repo, config, args.base, args.head)

@@ -29,6 +29,7 @@ class Config:
     base: str = ""
     untracked: bool = True
     edge_labels: bool = True
+    external: bool = True
     formats_from_cli: bool = field(default=False, compare=False)
 
     def with_overrides(self, **overrides: Any) -> Config:
@@ -106,6 +107,7 @@ def config_from_mapping(section: dict[str, Any]) -> Config:
         "base",
         "untracked",
         "edge_labels",
+        "external",
     }
     unknown = sorted(set(section) - known)
     if unknown:
@@ -122,7 +124,7 @@ def config_from_mapping(section: dict[str, Any]) -> Config:
     for key in ("style", "base"):
         if key in section:
             values[key] = _expect_str(key, section[key])
-    for key in ("untracked", "edge_labels"):
+    for key in ("untracked", "edge_labels", "external"):
         if key in section:
             if not isinstance(section[key], bool):
                 raise ConfigError(f"[tool.codepicture] {key} must be true or false")

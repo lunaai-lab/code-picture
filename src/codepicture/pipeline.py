@@ -48,7 +48,13 @@ def analyse_diff(repo: git.Repo, config: Config, base: str | None, head: str) ->
     base_graph = _graph(git.read_commit(repo, common), config, denylist)
     head_graph = _graph(head_snapshot, config, denylist)
     diff_graph = build_diff_graph(base_graph, head_graph, changed, hunks, set(untracked), denylist)
-    return select_diff(diff_graph, max_nodes=config.max_nodes, depth=config.depth, title=title)
+    return select_diff(
+        diff_graph,
+        max_nodes=config.max_nodes,
+        depth=config.depth,
+        title=title,
+        external=config.external,
+    )
 
 
 def analyse_map(repo: git.Repo, config: Config) -> View:
@@ -60,4 +66,4 @@ def analyse_map(repo: git.Repo, config: Config) -> View:
         )
     except git.GitError:
         title = "Repo map (working tree, no commits yet)"
-    return select_map(graph, max_nodes=config.max_nodes, title=title)
+    return select_map(graph, max_nodes=config.max_nodes, title=title, external=config.external)

@@ -14,6 +14,7 @@ from html import escape
 from importlib import resources
 
 from codepicture import __version__
+from codepicture.external import CATEGORIES
 from codepicture.models import View
 from codepicture.render.mermaid import CLASS_DEFS, render_mermaid
 
@@ -67,7 +68,30 @@ def _legend(view: View) -> str:
         )
     if view.kind == "map":
         items.append('<span class="line dotted"></span>import only')
+    used = {category for node in view.nodes for category in node.categories}
+    for name, style in CATEGORIES.items():
+        if name in used:
+            items.append(
+                f'<span class="swatch hex ext_{name}"></span>{style.icon} '
+                f'<span title="{escape(style.description)}">{escape(style.title)}</span>'
+            )
     return "".join(f"<li>{item}</li>" for item in items)
+
+
+def _external_table(view: View) -> str:
+    if not view.external:
+        return ""
+    rows = "".join(
+        f"<tr><td>{CATEGORIES[row.category].icon} {escape(CATEGORIES[row.category].title)}</td>"
+        f"<td><code>{escape(row.node)}</code></td><td><code>{escape(row.detail)}</code></td>"
+        f"<td><code>{escape(row.call)}</code></td><td><code>{escape(row.where)}</code></td></tr>"
+        for row in view.external
+    )
+    return (
+        f"<details><summary>External interactions ({len(view.external)})</summary>"
+        "<table><thead><tr><th>Kind</th><th>In</th><th>What</th><th>Call</th><th>Where</th>"
+        f"</tr></thead><tbody>{rows}</tbody></table></details>"
+    )
 
 
 def _overflow_table(view: View) -> str:
@@ -114,7 +138,11 @@ def render_html(view: View, style: str = "clean", *, labels: bool = True) -> str
     }
     footer = "".join(f"<li>{escape(line)}</li>" for line in view.footer_lines())
     swatches = "\n".join(
-        f".swatch.{name} {{ {_swatch_css(css)} }}" for name, css in CLASS_DEFS.items()
+        [f".swatch.{name} {{ {_swatch_css(css)} }}" for name, css in CLASS_DEFS.items()]
+        + [
+            f".swatch.ext_{name} {{ background: {style.stroke}; border-color: {style.stroke}; }}"
+            for name, style in CATEGORIES.items()
+        ]
     )
     values = {
         "CSP": CSP,
@@ -123,6 +151,7 @@ def render_html(view: View, style: str = "clean", *, labels: bool = True) -> str
         "SWATCHES": swatches,
         "LEGEND": _legend(view),
         "FOOTER": footer,
+        "EXTERNAL": _external_table(view),
         "OVERFLOW": _overflow_table(view),
         "UNRESOLVED": _unresolved_table(view),
         "SOURCE": escape(diagram),
@@ -180,6 +209,8 @@ ul.legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4
 ul.legend li { display: flex; align-items: center; gap: 6px; }
 .swatch { display: inline-block; width: 14px; height: 14px; border: 2px solid; border-radius: 3px; }
 %%SWATCHES%%
+.swatch.hex { width: 16px; border-radius: 0;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
 .line { display: inline-block; width: 26px; border-top: 2px solid var(--fg); }
 .line.dashed { border-top-style: dashed; }
 .line.dotted { border-top-style: dotted; }
@@ -213,6 +244,7 @@ pre { white-space: pre-wrap; background: var(--bg); padding: 8px; border-radius:
 <footer>
   <ul class="legend">%%LEGEND%%</ul>
   <ul class="stats">%%FOOTER%%</ul>
+  %%EXTERNAL%%
   %%OVERFLOW%%
   %%UNRESOLVED%%
   <details><summary>Mermaid source</summary><pre>%%SOURCE%%</pre></details>

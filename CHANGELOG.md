@@ -8,6 +8,12 @@ when one exists for that version.
 
 ## Unreleased
 
+- External interactions are highlighted: functions that call the network, run an external
+  tool, run a shell or script, touch files, a database or environment variables get a
+  category icon (🌐 ⚙️ 💻 📄 🗄️ 🔑), and each category gets one coloured node with
+  coloured arrows labelled by what is called (`git`, `requests.get`, `$HOME`). The HTML
+  adds a legend entry per category and an External interactions table with `file:line`.
+  On by default; `--no-external` or `external = false` turns it off. See ADR 0007.
 - Project site and README stay current after each release without commits: the Pages job
   fills in the latest version, release date, download links and a What's new chapter
   (curated in `docs/whats-new.md`, else written from the release's commit titles), and the

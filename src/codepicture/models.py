@@ -81,6 +81,8 @@ class CallSite:
     line: int
     text: str
     args: str = ""
+    literal: str = ""  # first positional argument when it is a string (or a list of them)
+    shell: bool = False  # called with `shell=True`
 
     @property
     def method(self) -> str:
@@ -104,6 +106,7 @@ class ModuleInfo:
     local_defs: dict[str, set[str]] = field(default_factory=dict)
     first_params: dict[str, str] = field(default_factory=dict)
     calls: list[CallSite] = field(default_factory=list)
+    env_reads: list[CallSite] = field(default_factory=list)  # `os.environ[...]` subscripts
     line_owner: list[str] = field(default_factory=list)
 
     @property
@@ -125,6 +128,17 @@ class Edge:
 
 
 @dataclass(frozen=True)
+class ExternalUse:
+    """A call that leaves the program: network, process, shell, file, database, env."""
+
+    caller: str
+    category: str
+    detail: str
+    line: int
+    text: str
+
+
+@dataclass(frozen=True)
 class Unresolved:
     call: CallSite
     path: str
@@ -142,6 +156,7 @@ class Graph:
     unresolved: list[Unresolved] = field(default_factory=list)
     module_imports: set[tuple[str, str]] = field(default_factory=set)
     skipped: list[str] = field(default_factory=list)
+    external: list[ExternalUse] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -172,6 +187,12 @@ class ViewNode:
     status: ChangeStatus = ChangeStatus.UNCHANGED
     collapsed: int = 0
     title: str = ""
+    # (category, details) pairs in legend order, e.g. (("process", ("git",)),)
+    external: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    @property
+    def categories(self) -> tuple[str, ...]:
+        return tuple(category for category, _ in self.external)
 
 
 @dataclass(frozen=True)
@@ -190,6 +211,17 @@ class OverflowRow:
     role: str
 
 
+@dataclass(frozen=True)
+class ExternalRow:
+    """One external interaction listed under the diagram."""
+
+    category: str
+    node: str
+    detail: str
+    call: str
+    where: str
+
+
 @dataclass
 class View:
     """What a renderer draws: already selected, capped and collapsed."""
@@ -203,6 +235,7 @@ class View:
     unresolved_label: str = ""
     skipped: list[str] = field(default_factory=list)
     empty_message: str = ""
+    external: list[ExternalRow] = field(default_factory=list)
 
     def footer_lines(self) -> list[str]:
         lines = [self.unresolved_label or self.unresolved.describe()]
@@ -214,4 +247,11 @@ class View:
             lines.append(f"{count} {noun} skipped (could not parse): {names}{more}")
         if self.overflow:
             lines.append(f"{len(self.overflow)} nodes collapsed past the node cap")
+        if self.external:
+            counts: dict[str, int] = {}
+            for row in self.external:
+                counts[row.category] = counts.get(row.category, 0) + 1
+            parts = ", ".join(f"{count} {category}" for category, count in counts.items())
+            noun = "interaction" if len(self.external) == 1 else "interactions"
+            lines.append(f"{len(self.external)} external {noun}: {parts}")
         return lines

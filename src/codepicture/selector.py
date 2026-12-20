@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import posixpath
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
 from codepicture.diff_mapper import DiffGraph
+from codepicture.external import ORDER
 from codepicture.models import (
+    MODULE_LEVEL_NAME,
     ChangeStatus,
     Edge,
     EdgeKind,
+    ExternalRow,
     Graph,
     OverflowRow,
     UnresolvedStats,
@@ -57,7 +60,46 @@ def _expand(dg: DiffGraph, depth: int) -> dict[str, _Reach]:
     return reach
 
 
-def select_diff(dg: DiffGraph, *, max_nodes: int, depth: int, title: str) -> View:
+def _attach_external(view: View, graph: Graph, unit_of: Callable[[str], str | None]) -> None:
+    """Mark view nodes with the external interactions of the symbols they stand for."""
+    per_unit: dict[str, dict[str, list[str]]] = {}
+    for use in sorted(
+        graph.external, key=lambda u: (ORDER[u.category], u.caller, u.line, u.detail)
+    ):
+        symbol = graph.symbols.get(use.caller)
+        unit = unit_of(use.caller) if symbol is not None else None
+        if symbol is None or unit is None:
+            continue
+        details = per_unit.setdefault(unit, {}).setdefault(use.category, [])
+        if use.detail not in details:
+            details.append(use.detail)
+        node = (
+            f"{symbol.module} (module-level code)"
+            if symbol.qualname == MODULE_LEVEL_NAME
+            else f"{symbol.module}.{symbol.label}"
+        )
+        view.external.append(
+            ExternalRow(use.category, node, use.detail, use.text, f"{symbol.path}:{use.line}")
+        )
+    view.nodes = [
+        replace(
+            node,
+            external=tuple(
+                (category, tuple(details))
+                for category, details in sorted(
+                    per_unit[node.id].items(), key=lambda item: ORDER[item[0]]
+                )
+            ),
+        )
+        if node.id in per_unit
+        else node
+        for node in view.nodes
+    ]
+
+
+def select_diff(
+    dg: DiffGraph, *, max_nodes: int, depth: int, title: str, external: bool = True
+) -> View:
     graph = dg.graph
     view = View(kind="diff", title=title, unresolved=dg.unresolved, skipped=list(dg.skipped))
     if not dg.status:
@@ -123,6 +165,8 @@ def select_diff(dg: DiffGraph, *, max_nodes: int, depth: int, title: str) -> Vie
             if edge.source in unit and edge.target in unit
         )
     ]
+    if external:
+        _attach_external(view, graph, unit.get)
     return view
 
 
@@ -155,7 +199,7 @@ def _parent(module: str) -> str:
     return module.rsplit(".", 1)[0] if "." in module else ""
 
 
-def select_map(graph: Graph, *, max_nodes: int, title: str) -> View:
+def select_map(graph: Graph, *, max_nodes: int, title: str, external: bool = True) -> View:
     modules = sorted(graph.modules)
     view = View(
         kind="map",
@@ -221,4 +265,6 @@ def select_map(graph: Graph, *, max_nodes: int, title: str) -> View:
         if (s, t) not in call_pairs and s in unit and t in unit
     ]
     view.edges = _aggregate(pairs)
+    if external:
+        _attach_external(view, graph, lambda sid: unit.get(graph.symbols[sid].module))
     return view

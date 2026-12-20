@@ -1,6 +1,6 @@
 ---
 name: code-picture
-description: Draw a call-graph picture of the current Python changes with the codepicture CLI. Use only when the user types /code-picture.
+description: Draw a call-graph picture of the current code changes (Python, Java) with the codepicture CLI. Use only when the user types /code-picture.
 argument-hint: "[map] [--base REF] [--style clean|sketch] [--open] ..."
 disable-model-invocation: true
 allowed-tools: Bash(codepicture *)
@@ -8,7 +8,7 @@ allowed-tools: Bash(codepicture *)
 
 # /code-picture
 
-Show the user a picture of their current Python changes: what changed, what calls it, and
+Show the user a picture of their current code changes: what changed, what calls it, and
 what it calls. It covers committed branch work plus staged, unstaged and new untracked files,
 compared with the default branch. Only run the `codepicture` CLI; never edit files.
 
@@ -50,4 +50,4 @@ Keep the reply short, in this order:
    edges are "likely" calls matched by method name only.
 3. The path of the HTML file, which is the zoomable view. Say it opens in any browser, offline.
 
-If the summary says no Python functions changed, say so in one line and skip the diagram.
+If the summary says no functions changed, say so in one line and skip the diagram.

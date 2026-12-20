@@ -35,6 +35,7 @@ class ReceiverKind(StrEnum):
     LITERAL = "literal"  # "x".join(), [].append()
     CHAIN = "chain"  # foo().bar(), x[0].m()
     DYNAMIC = "dynamic"  # f()(), (lambda: 0)()
+    NEW = "new"  # new Foo() in Java / C#
 
 
 MODULE_LEVEL_NAME = "<module>"
@@ -81,10 +82,24 @@ class CallSite:
     line: int
     text: str
     args: str = ""
+    receiver_type: str = ""  # typed languages: declared type of a local/parameter receiver
 
     @property
     def method(self) -> str:
         return self.parts[-1] if self.parts else ""
+
+
+@dataclass
+class TypeDecl:
+    """A class, interface, enum, record or struct in a typed language (Java, C#, Rust)."""
+
+    id: str  # qualified name, e.g. com.acme.Invoice or com.acme.Invoice.Line
+    name: str
+    outer: str = ""  # id of the enclosing type, if nested
+    bases: list[str] = field(default_factory=list)  # as written; resolved in the file's scope
+    fields: dict[str, str] = field(default_factory=dict)  # field name -> type as written
+    methods: dict[str, str] = field(default_factory=dict)  # method name -> symbol id
+    ctor: str = ""  # constructor symbol id, if declared
 
 
 @dataclass
@@ -105,6 +120,8 @@ class ModuleInfo:
     first_params: dict[str, str] = field(default_factory=dict)
     calls: list[CallSite] = field(default_factory=list)
     line_owner: list[str] = field(default_factory=list)
+    package: str = ""  # typed languages: package / namespace of the file
+    types: dict[str, TypeDecl] = field(default_factory=dict)  # typed languages, by id
 
     @property
     def module_level_id(self) -> str:
@@ -142,6 +159,7 @@ class Graph:
     unresolved: list[Unresolved] = field(default_factory=list)
     module_imports: set[tuple[str, str]] = field(default_factory=set)
     skipped: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # e.g. a missing language extra
 
 
 @dataclass(frozen=True)
@@ -204,6 +222,7 @@ class View:
     unresolved_label: str = ""
     skipped: list[str] = field(default_factory=list)
     empty_message: str = ""
+    notes: list[str] = field(default_factory=list)
 
     def footer_lines(self) -> list[str]:
         lines = [self.unresolved_label or self.unresolved.describe()]
@@ -215,4 +234,4 @@ class View:
             lines.append(f"{count} {noun} skipped (could not parse): {names}{more}")
         if self.overflow:
             lines.append(f"{len(self.overflow)} nodes collapsed past the node cap")
-        return lines
+        return lines + self.notes

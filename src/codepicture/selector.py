@@ -59,9 +59,15 @@ def _expand(dg: DiffGraph, depth: int) -> dict[str, _Reach]:
 
 def select_diff(dg: DiffGraph, *, max_nodes: int, depth: int, title: str) -> View:
     graph = dg.graph
-    view = View(kind="diff", title=title, unresolved=dg.unresolved, skipped=list(dg.skipped))
+    view = View(
+        kind="diff",
+        title=title,
+        unresolved=dg.unresolved,
+        skipped=list(dg.skipped),
+        notes=list(dg.notes),
+    )
     if not dg.status:
-        view.empty_message = "No Python functions changed."
+        view.empty_message = "No functions changed."
         return view
     reach = _expand(dg, depth)
     degree = dict.fromkeys(reach, 0)
@@ -163,11 +169,12 @@ def select_map(graph: Graph, *, max_nodes: int, title: str) -> View:
         title=title,
         unresolved=UnresolvedStats(outgoing=len(graph.unresolved)),
         skipped=list(graph.skipped),
+        notes=list(graph.notes),
     )
     count = len(graph.unresolved)
     view.unresolved_label = f"{count} {'call' if count == 1 else 'calls'} unresolved repo-wide"
     if not modules:
-        view.empty_message = "No Python modules found."
+        view.empty_message = "No source files found."
         return view
     unit = {module: module for module in modules}
     candidates: set[str] = set()

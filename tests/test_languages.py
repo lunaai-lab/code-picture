@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from codepicture.graph import build_graph
@@ -63,6 +63,7 @@ class _Toy:
     extensions: tuple[str, ...] = (".toy",)
     default_excludes: tuple[str, ...] = ("gen/",)
     extra = "toy"
+    label = "Toy"
 
     def __init__(self) -> None:
         self.denylists: list[frozenset[str]] = []
@@ -74,9 +75,9 @@ class _Toy:
         return frozenset({"base"})
 
     def module_names(
-        self, paths: Iterable[str], src_roots: tuple[str, ...]
+        self, files: Mapping[str, bytes], src_roots: tuple[str, ...]
     ) -> dict[str, tuple[str, bool]]:
-        return {path: (path.removesuffix(".toy").replace("/", "::"), False) for path in paths}
+        return {path: (path.removesuffix(".toy").replace("/", "::"), False) for path in files}
 
     def parse(self, path: str, source: bytes, module: str, is_package: bool) -> ModuleInfo | None:
         if b"ERROR" in source:

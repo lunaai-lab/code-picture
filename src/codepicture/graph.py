@@ -14,6 +14,7 @@ def build_graph(
     src_roots: tuple[str, ...],
     denylist: frozenset[str],
     languages: tuple[LanguageParser, ...] = LANGUAGES,
+    exclude_defaults: bool = True,
 ) -> Graph:
     """Parse and resolve one snapshot (project-relative path to bytes).
 
@@ -22,14 +23,21 @@ def build_graph(
     """
     graph = Graph()
     for lang in languages:
+        patterns = (*lang.default_excludes, *exclude) if exclude_defaults else exclude
         kept = {
             path: data
             for path, data in files.items()
-            if path.endswith(lang.extensions)
-            and not is_excluded(path, (*lang.default_excludes, *exclude))
+            if path.endswith(lang.extensions) and not is_excluded(path, patterns)
         }
-        if kept:
-            _add_language(graph, lang, kept, src_roots, lang.base_denylist() | denylist)
+        if not kept:
+            continue
+        if not lang.available():
+            noun = "file" if len(kept) == 1 else "files"
+            graph.notes.append(
+                f"{len(kept)} {lang.label} {noun} skipped: install `codepicture[{lang.extra}]`"
+            )
+            continue
+        _add_language(graph, lang, kept, src_roots, lang.base_denylist() | denylist)
     graph.skipped.sort()
     return graph
 

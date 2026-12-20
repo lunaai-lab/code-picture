@@ -43,9 +43,7 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 > [docs/adr/0004-edge-labels.md](docs/adr/0004-edge-labels.md),
 > [docs/adr/0006-code-picture-for-claude-and-copilot.md](docs/adr/0006-code-picture-for-claude-and-copilot.md),
 > [docs/adr/0007-external-interactions.md](docs/adr/0007-external-interactions.md) and
-> [docs/adr/0008-code-picture-for-gemini-and-antigravity.md](docs/adr/0008-code-picture-for-gemini-and-antigravity.md),
-> and the build blueprint lives in
-> [docs/plan/v0.1-implementation-plan.md](docs/plan/v0.1-implementation-plan.md).
+> [docs/adr/0008-code-picture-for-gemini-and-antigravity.md](docs/adr/0008-code-picture-for-gemini-and-antigravity.md).
 
 ## Quick start
 

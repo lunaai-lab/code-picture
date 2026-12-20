@@ -222,3 +222,12 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 _site/
+
+# Local-only files (editor, OS, Claude Code personal settings)
+.claude/settings.local.json
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*~

@@ -5,36 +5,56 @@ user on macOS, Linux and Windows. It needs Python 3.11 or newer and nothing else
 the system Python, no pipx, no uv, no admin rights. `install.sh` (macOS, Linux) and
 `install.ps1` (Windows) are thin wrappers that find a suitable Python and run it.
 
-Every GitHub Release from the next one on ships `install.py`, `install.sh` and `install.ps1`
-as assets, listed in its `SHA256SUMS`. Until then, use them from a checkout of this repo.
+## Release archives
+
+Each GitHub Release has exactly three assets: `codepicture-X.Y.Z.zip`,
+`codepicture-X.Y.Z.tar.gz` and `SHA256SUMS` (checksums of the two archives). Both archives hold
+the same `codepicture-X.Y.Z/` folder:
+
+| File | What it is |
+|---|---|
+| `install.py`, `install.sh`, `install.ps1` | This installer and its wrappers |
+| `codepicture-X.Y.Z-py3-none-any.whl` | The package |
+| `codepicture-X.Y.Z.tar.gz` | The source distribution |
+| `README.md` | Install, use, upgrade, uninstall, and the known issues of that release |
+| `LICENSE`, `SHA256SUMS` | MIT license; checksums of the files above |
+
+The folder's `README.md` is built from `.github/release/BUNDLE_README.md`; its known issues
+are the block between the `known-issues` markers in the repository README.
 
 ## Use
+
+Download an archive, check it, unpack it, and run the installer in the folder.
 
 macOS and Linux:
 
 ```bash
-curl -fsSLO https://github.com/lunaai-lab/code-picture/releases/latest/download/install.py
-python3 -I install.py                 # install the latest release
-python3 -I install.py --upgrade       # move to the latest release (no-op when current)
+sha256sum --check --ignore-missing SHA256SUMS   # shasum -a 256 -c on macOS
+tar -xzf codepicture-X.Y.Z.tar.gz && cd codepicture-X.Y.Z
+python3 -I install.py                 # install the wheel in this folder
+python3 -I install.py --upgrade       # later: download and install the latest release
 python3 -I install.py --uninstall     # remove it
 ```
 
 Windows (PowerShell):
 
 ```powershell
-Invoke-WebRequest https://github.com/lunaai-lab/code-picture/releases/latest/download/install.py -OutFile install.py
+Get-FileHash .\codepicture-X.Y.Z.zip -Algorithm SHA256   # compare with SHA256SUMS
+Expand-Archive .\codepicture-X.Y.Z.zip . ; cd codepicture-X.Y.Z
 py -3 -I install.py
 py -3 -I install.py --upgrade
 py -3 -I install.py --uninstall
 ```
 
-From a checkout: `sh scripts/install.sh [options]`, or
+From a checkout (no wheel next to the script, so it downloads the latest release):
+`sh scripts/install.sh [options]`, or
 `powershell -ExecutionPolicy Bypass -File scripts\install.ps1 [options]`.
 `-I` keeps Python from importing stray files from the download folder.
 
 | Option | Effect |
 |---|---|
-| `--version X.Y.Z` | Install that release instead of the latest |
+| (none) | Install the wheel next to `install.py` (an unpacked archive), checked against the `SHA256SUMS` beside it. With no wheel there, download the latest release |
+| `--version X.Y.Z` | Download and install that release |
 | `--wheel FILE` | Install a wheel you already have (offline). Checked against `SHA256SUMS` next to it, or `--checksums FILE`; without one it warns that it could not verify |
 | `--upgrade` | Needs an existing install. No-op when already on that version; refuses to go back a version without `--force` |
 | `--uninstall` | Removes the launcher, the private venv, the install record and (Windows) the PATH entry it added |
@@ -47,10 +67,14 @@ Exit codes: `0` ok, `1` install failed (download, checksum, venv or pip), `2` us
 
 ## What it does
 
-1. Finds the release: downloads `SHA256SUMS` from
-   `github.com/lunaai-lab/code-picture/releases/{latest/download | download/vX.Y.Z}`, takes the
-   one `codepicture-X.Y.Z-py3-none-any.whl` it lists, downloads that wheel from the same tag and
-   checks its SHA-256. The repository is public, so no token is needed.
+1. Finds the wheel. Run from an unpacked archive with no `--version` or `--upgrade`, it takes
+   the wheel next to it and checks it against the `SHA256SUMS` beside it. Otherwise it
+   downloads `SHA256SUMS` from
+   `github.com/lunaai-lab/code-picture/releases/{latest/download | download/vX.Y.Z}`, downloads
+   the `codepicture-X.Y.Z.zip` it lists from the same tag, checks its SHA-256, and reads the
+   wheel out of it (one named member; nothing else is extracted). Releases up to v0.2.1,
+   which shipped the wheel as its own asset, are read that way. The repository is public, so
+   no token is needed.
 2. Creates a fresh venv `<home>/venv-<version>-<id>` with the Python that runs the script and
    installs the wheel with `pip --no-index --no-deps`. The package has no dependencies, so
    nothing comes from PyPI. It then runs `python -I -m codepicture --version` and checks the
@@ -74,8 +98,9 @@ analyse can never shadow the package or the standard library with its own files 
 - Downloads only from `https://github.com/lunaai-lab/code-picture/releases/` (enforced in
   code). This is an explicit opt-in command; the CLI itself still makes no network calls.
 - `SHA256SUMS` comes from the same release, so the check catches corrupted or truncated
-  downloads, not a compromised release. To check provenance as well, verify the wheel with
-  `gh attestation verify <wheel> --repo lunaai-lab/code-picture` and install it with `--wheel`.
+  downloads, not a compromised release. To check provenance as well, verify the archive with
+  `gh attestation verify codepicture-X.Y.Z.zip --repo lunaai-lab/code-picture` before you
+  unpack it and install from its folder.
 - A launcher is overwritten or removed only if it carries the installer's marker line; any
   other `codepicture` file in the bin folder is left alone and reported.
 - Uninstall deletes only what the installer created (`venv-*`, `install.json`, the Windows
@@ -94,4 +119,6 @@ recorded venv's Python the way the launcher does.
 `tests/test_install.py` (every OS in the `test` matrix) covers the logic and one real venv
 install. The `installer` CI job runs `tests/e2e_install.py` on Ubuntu, macOS and Windows with
 Python 3.11 and 3.14. It goes through the wrappers with a freshly built wheel, checks the
-Windows PATH entry, and installs and removes the latest GitHub Release.
+Windows PATH entry, builds a release archive and installs from its unpacked folder with no
+arguments, and installs and removes the latest GitHub Release. The release job also installs
+from each unpacked archive before publishing.

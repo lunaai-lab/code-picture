@@ -34,6 +34,15 @@ class CheckSiteTests(unittest.TestCase):
             with self.subTest(page=page):
                 self.assertTrue(check_site.check_html("p.html", page))
 
+    def test_local_files_must_be_published(self) -> None:
+        for page in ('<img src="screenshots/new.png">', '<link rel="icon" href="other.svg">'):
+            with self.subTest(page=page):
+                problems = check_site.check_html("p.html", page)
+                self.assertEqual(len(problems), 1)
+                self.assertIn("not in SITE_FILES", problems[0])
+        page = '<img src="logo.svg"><svg><use href="#icon"/></svg>'
+        self.assertEqual(check_site.check_html("p.html", page), [])
+
     def test_external_navigation_links_are_allowed(self) -> None:
         page = '<a href="https://github.com/lunaai-lab/code-picture">repo</a>'
         self.assertEqual(check_site.check_html("p.html", page), [])
@@ -48,8 +57,10 @@ class CheckSiteTests(unittest.TestCase):
 
     def test_rendered_mode_from_command_line(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
+            for name in check_site.SITE_FILES:
+                (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / name).write_text("<svg/>", encoding="utf-8")
             (Path(tmp) / "index.html").write_text("<p>{{VERSION}}</p>", encoding="utf-8")
-            (Path(tmp) / "logo.svg").write_text("<svg/>", encoding="utf-8")
             self.assertEqual(check_site.main(["check_site.py", tmp]), 0)
             self.assertEqual(check_site.main(["check_site.py", "--rendered", tmp]), 1)
 

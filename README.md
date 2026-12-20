@@ -186,7 +186,7 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 9. **Automatic releases:** every validated merge to `main` ships a GitHub Release
    ([docs/ci.md](docs/ci.md)).
 
-### Milestone 2: `/code-picture` command for Claude Code, Copilot, Gemini CLI and Antigravity (shipped)
+### Milestone 2: `/code-picture` command for Claude Code, Copilot, Gemini CLI and Antigravity
 
 - One thin agent skill, `/code-picture [flags]`, that runs the CLI on the working tree,
   shows the Mermaid and a short summary in chat, and writes (or `--open`s) the HTML.
@@ -577,19 +577,12 @@ Copy [examples/workflows/codepicture.yml](examples/workflows/codepicture.yml) to
 
 ## Roadmap
 
-Milestones are named by feature; each ships in whatever version the automatic release
-flow gives its merge.
+What is not in a release yet. Released milestones (CLI, `/code-picture`, GitHub Action, Java,
+C# and Rust) are described under [Scope](#scope); each ships in whatever version the
+automatic release flow gives its merge.
 
-1. **CLI (shipped, v0.1.0 to v0.2.1):** `diff` and `map` CLI, working-tree view, Mermaid and
-   zoomable HTML, `clean` and `sketch`, edge labels, `help`, installer, automatic releases.
-2. **`/code-picture` command (shipped):** for Claude Code, GitHub Copilot, Gemini CLI and Google Antigravity, and `install-skill`.
-3. **GitHub Action (shipped):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
-4. **Pilot review (planned):** after 10 to 20 PRs with the Action, decide based on feedback.
-5. **Java (shipped)** through `codepicture[java]`.
-6. **C# (shipped)** through `codepicture[csharp]`.
-7. **Rust (shipped)** through `codepicture[rust]`.
-8. **Rendered files (planned):** SVG, PNG, PDF through `codepicture[render]`.
-9. **Later:** type-aware resolution, per-commit views.
+- **Rendered files (planned, milestone 7):** SVG, PNG, PDF through `codepicture[render]`.
+- **Later:** type-aware resolution, per-commit views.
 
 ## Development
 

@@ -545,19 +545,13 @@ Copy [examples/workflows/codepicture.yml](examples/workflows/codepicture.yml) to
 
 ## Roadmap
 
-Milestones are named by feature; each ships in whatever version the automatic release
-flow gives its merge.
+What is not in a release yet. Released milestones (CLI, `/code-picture`, GitHub Action, Java,
+C# and Rust) are described under [Scope](#scope); each ships in whatever version the
+automatic release flow gives its merge.
 
-1. **CLI (v0.1.0 to v0.2.1):** `diff` and `map` CLI, working-tree view, Mermaid and
-   zoomable HTML, `clean` and `sketch`, edge labels, `help`, installer, automatic releases.
-2. **`/code-picture` command:** for Claude Code and GitHub Copilot, and `install-skill`.
-3. **GitHub Action:** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
-4. **Pilot review (planned):** after 10 to 20 PRs with the Action, decide based on feedback.
-5. **Java** through `codepicture[java]`.
-6. **C#** through `codepicture[csharp]`.
-7. **Rust** through `codepicture[rust]`.
-8. **Rendered files (planned):** SVG, PNG, PDF through `codepicture[render]`.
-9. **Later:** type-aware resolution, per-commit views.
+- **Pilot review (planned):** after 10 to 20 PRs with the Action, decide based on feedback.
+- **Rendered files (planned, milestone 7):** SVG, PNG, PDF through `codepicture[render]`.
+- **Later:** type-aware resolution, per-commit views.
 
 ## Development
 

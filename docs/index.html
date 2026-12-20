@@ -2109,25 +2109,25 @@
       </figcaption>
       <ul class="map" role="list" aria-label="CodePicture milestones">
         <li class="cli">
-          <a class="map-link" href="#milestone-cli">
+          <a class="map-link" href="#cli">
             <strong>CLI</strong>
             <small>Diff overlay · repo map · edge labels · zoomable HTML</small>
           </a>
         </li>
         <li class="cli">
-          <a class="map-link" href="#milestone-command">
+          <a class="map-link" href="#claude-code">
             <strong>/code-picture</strong>
             <small>Claude Code and Copilot command</small>
           </a>
         </li>
         <li class="cli">
-          <a class="map-link" href="#milestone-action">
+          <a class="map-link" href="#action">
             <strong>GitHub Action</strong>
             <small>Sticky PR comment</small>
           </a>
         </li>
         <li>
-          <a class="map-link" href="#milestone-java">
+          <a class="map-link" href="#features">
             <strong>Java, C#, Rust</strong>
             <small>tree-sitter extras</small>
           </a>
@@ -2176,9 +2176,9 @@
       <li class="tool-card"><h3>Install, upgrade, uninstall</h3><p>One installer for macOS, Linux and Windows that checks <code>SHA256SUMS</code>, keeps a private environment and adds a <code>codepicture</code> command. <code>codepicture help</code> lists every command.</p><a class="tool-card-link" href="#download">Download <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3><code>/code-picture</code> command</h3><p>In Claude Code or GitHub Copilot, <code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes: what changed, which callers it affects, and callers of deleted code.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>GitHub Action</h3><p>One sticky PR comment per pull request with the diagram, what it affects, an unresolved-call count, a link to the HTML and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Java</h3><p>The same diagrams for Java through the optional <code>codepicture[java]</code> extra, built on tree-sitter. Calls resolve through imports, base classes and declared types.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>C#</h3><p>C# through the optional <code>codepicture[csharp]</code> extra, including <code>partial</code> classes across files and parent-namespace lookups.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Rust</h3><p>Rust through the optional <code>codepicture[rust]</code> extra: module paths, <code>use</code> trees, <code>impl</code> blocks and traits, with a dashed edge to each impl of a trait call.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Java</h3><p>The same diagrams for Java through the optional <code>codepicture[java]</code> extra, built on tree-sitter. Calls resolve through imports, base classes and declared types.</p><a class="tool-card-link" href="https://github.com/lunaai-lab/code-picture#milestones-4-to-6-java-c-and-rust">Language details <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>C#</h3><p>C# through the optional <code>codepicture[csharp]</code> extra, including <code>partial</code> classes across files and parent-namespace lookups.</p><a class="tool-card-link" href="https://github.com/lunaai-lab/code-picture#milestones-4-to-6-java-c-and-rust">Language details <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Rust</h3><p>Rust through the optional <code>codepicture[rust]</code> extra: module paths, <code>use</code> trees, <code>impl</code> blocks and traits, with a dashed edge to each impl of a trait call.</p><a class="tool-card-link" href="https://github.com/lunaai-lab/code-picture#milestones-4-to-6-java-c-and-rust">Language details <span aria-hidden="true">→</span></a></li>
       <li class="tool-card tool-card-planned"><h3>SVG, PNG, PDF <span class="tag tag-planned">Planned</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
     </ul>
   </section>
@@ -2242,35 +2242,11 @@
 
     <section id="roadmap" tabindex="-1" class="doc-section">
       <h2>Roadmap</h2>
-      <p>Each milestone ships in its own implementation pull request. Every validated merge to <code>main</code> is released, so version numbers come from the release flow, not from this plan. Status as of December 2026.</p>
+      <p>What is not in a release yet. Released milestones are listed under <a href="#features">Features</a>. Each milestone ships in its own implementation pull request. Every validated merge to <code>main</code> is released, so version numbers come from the release flow, not from this plan. Status as of December 2026.</p>
       <ol class="roadmap" role="list">
-        <li id="milestone-cli" class="roadmap-item">
-          <h3>CLI</h3>
-          <p><code>codepicture diff</code> and <code>codepicture map</code>, the working-tree view, Mermaid and zoomable HTML output, <code>clean</code> and <code>sketch</code> styles, edge labels, <code>codepicture help</code>, the installer for macOS, Linux and Windows, and a release on every merge to <code>main</code>.</p>
-        </li>
-        <li id="milestone-command" class="roadmap-item">
-          <h3><code>/code-picture</code> command</h3>
-          <p>One thin agent skill for Claude Code and GitHub Copilot that runs the CLI on your working tree, installed with <code>codepicture install-skill</code>.</p>
-        </li>
-        <li id="milestone-action" class="roadmap-item">
-          <h3>GitHub Action</h3>
-          <p><code>--format comment</code> and an example workflow that posts one sticky comment per PR. Starts the internal pilot.</p>
-        </li>
         <li class="roadmap-item">
           <h3>Pilot review <span class="tag tag-planned">Planned</span></h3>
           <p>After 10 to 20 reviewed PRs, review the 👍 / 👎 reactions and “what was missing?” replies, then continue, change course or stop.</p>
-        </li>
-        <li id="milestone-java" class="roadmap-item">
-          <h3>Java</h3>
-          <p>Java diagrams through <code>pip install codepicture[java]</code>, parsed with tree-sitter. Calls resolve through imports, base classes and declared types, and the rest are dashed “likely” edges or counted.</p>
-        </li>
-        <li id="milestone-csharp" class="roadmap-item">
-          <h3>C#</h3>
-          <p>C# through <code>codepicture[csharp]</code>, including <code>partial</code> classes across files.</p>
-        </li>
-        <li id="milestone-rust" class="roadmap-item">
-          <h3>Rust</h3>
-          <p>Rust through <code>codepicture[rust]</code>, following <code>mod</code> trees and trait <code>impl</code>s.</p>
         </li>
         <li id="milestone-render" class="roadmap-item">
           <h3>Rendered files <span class="tag tag-planned">Planned</span></h3>

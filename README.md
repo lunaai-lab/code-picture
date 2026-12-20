@@ -22,6 +22,7 @@ codepicture diff . --head WORKTREE --open          # your uncommitted work, in t
 codepicture diff . --base main --head HEAD         # Mermaid on stdout
 codepicture diff . --out build/picture             # diff.mmd + diff.html (config formats)
 codepicture map . --format html --out build/map    # module map
+codepicture help                                   # version, commands and their usage
 ```
 
 Without `--out`, one format goes to stdout (Mermaid unless `--format` says otherwise).
@@ -221,6 +222,8 @@ codepicture diff PATH --head WORKTREE           # committed + uncommitted work v
 codepicture diff PATH --base HEAD --head WORKTREE   # only uncommitted changes
 codepicture map  PATH                           # repo map
 codepicture install-skill [--scope user|project]    # install the /code-picture Claude Code skill
+codepicture help [COMMAND]                      # version, commands, usage; or one command's options
+codepicture --version
 
   --format mermaid|html|comment    # comment from v0.3; v0.7 adds svg|png|pdf; repeatable
   --style  clean|sketch
@@ -237,6 +240,10 @@ codepicture install-skill [--scope user|project]    # install the /code-picture 
 (`origin/HEAD`), then `origin/main`, `main`, `origin/master`, `master`. Remote-tracking
 branches come first because a local `main` is often behind. `--format comment` is rejected with
 `--head WORKTREE`, because PR comments describe committed SHAs only.
+
+`codepicture help` (same as `-h`, `-help` or `--help`) prints the version, each command with a
+short description, and each command's usage. `codepicture help diff` (same as `diff -h`) lists
+every option of one command.
 
 ### Claude Code command
 

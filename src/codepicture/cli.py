@@ -57,17 +57,51 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
     )
 
 
+_HELP_FLAGS = ("-h", "-help", "--help")
+_DESCRIPTION = "Visualize a Python repo and a PR's changes as call graphs."
+
+
+def _add_help(parser: argparse.ArgumentParser) -> None:
+    """`-h`, `--help` and the single-dash `-help` all print help and exit."""
+    parser.add_argument(*_HELP_FLAGS, action="help", help="show this help message and exit")
+
+
+def _new_parser(
+    commands: argparse._SubParsersAction[argparse.ArgumentParser],
+    name: str,
+    summary: str,
+    description: str,
+) -> argparse.ArgumentParser:
+    parser = commands.add_parser(name, add_help=False, help=summary, description=description)
+    _add_help(parser)
+    return parser
+
+
+def _usage_epilog(subparsers: dict[str, argparse.ArgumentParser]) -> str:
+    lines = ["command usage:"]
+    for parser in subparsers.values():
+        first, *rest = parser.format_usage().removeprefix("usage: ").strip().splitlines()
+        lines.append("  " + first)
+        lines.extend("      " + line.strip() for line in rest)
+    lines += ["", "Run 'codepicture help COMMAND' or 'codepicture COMMAND -h' for all options."]
+    return "\n".join(lines)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="codepicture",
-        description="Visualize a Python repo and a PR's changes as call graphs.",
+        description=f"codepicture {__version__}: {_DESCRIPTION}",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        add_help=False,
     )
+    _add_help(parser)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    commands = parser.add_subparsers(dest="command", metavar="{diff,map}")
-    diff = commands.add_parser(
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND", title="commands")
+    diff = _new_parser(
+        commands,
         "diff",
-        help="changed functions plus callers and callees between two refs",
-        description=(
+        "changed functions plus callers and callees between two refs",
+        (
             "Draw changed, added and deleted functions plus their callers and callees. "
             "--head WORKTREE includes staged, unstaged and untracked changes."
         ),
@@ -79,12 +113,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
     diff.add_argument("--head", default="HEAD", help="head ref or WORKTREE (default: HEAD)")
     diff.add_argument("--depth", type=_non_negative, help="caller/callee hops (default: 1)")
-    map_parser = commands.add_parser(
+    map_parser = _new_parser(
+        commands,
         "map",
-        help="module-level map of the repository",
-        description="Draw modules with their call and import dependencies.",
+        "module-level map of the repository",
+        "Draw modules with their call and import dependencies.",
     )
     _add_common(map_parser)
+    subparsers = {"diff": diff, "map": map_parser}
+    help_parser = _new_parser(
+        commands,
+        "help",
+        "show this help, or the full help of one command",
+        "Show the overview, or every option of one command.",
+    )
+    help_parser.add_argument(
+        "topic", nargs="?", choices=(*subparsers, "help"), metavar="COMMAND", help="diff or map"
+    )
+    subparsers["help"] = help_parser
+    parser.epilog = _usage_epilog(subparsers)
+    parser.set_defaults(_subparsers=subparsers)
     return parser
 
 
@@ -141,6 +189,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command is None:
         parser.print_help()
+        return 0
+    if args.command == "help":
+        target = args._subparsers[args.topic] if args.topic else parser
+        target.print_help()
         return 0
     try:
         repo = git.open_repo(Path(args.path))

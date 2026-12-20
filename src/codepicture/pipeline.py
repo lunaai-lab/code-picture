@@ -25,6 +25,8 @@ def _graph(snapshot: git.Snapshot, config: Config, denylist: frozenset[str]) -> 
 def analyse_diff(repo: git.Repo, config: Config, base: str | None, head: str) -> View:
     base_ref = base or git.default_base(repo, config.base)
     base_commit = git.resolve_commit(repo, base_ref)
+    if base_ref == base_commit:  # a full SHA, as the Action passes: show it short
+        base_ref = git.short_sha(repo, base_commit)
     denylist = build_denylist(config.denylist_extra)
     untracked: list[str] = []
     if head == git.WORKTREE:

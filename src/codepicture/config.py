@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-FORMATS = ("mermaid", "html")
+FORMATS = ("mermaid", "html", "comment")
 STYLES = ("clean", "sketch")
 
 

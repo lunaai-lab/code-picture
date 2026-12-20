@@ -13,6 +13,7 @@ commit titles are not clear to a user. Technical detail stays in `CHANGELOG.md`.
 
 ### Added
 
+- **GitHub Action for pull requests.** Copy `examples/workflows/codepicture.yml` into your repo and every PR that touches Python gets one comment with the picture, a summary of what it affects and a link to the zoomable HTML. React 👍 or 👎 to tell us if it helped.
 - **`/code-picture` in Claude Code and GitHub Copilot.** Run `codepicture install-skill` once, then type `/code-picture` in your agent at any time to see your changes, committed or not, as a picture compared with the default branch, with a short summary of what changed and what it affects. `/code-picture --base HEAD` shows only uncommitted changes; `/code-picture map` draws the whole repo.
 
 ## 0.2.0 - 2026-12-20

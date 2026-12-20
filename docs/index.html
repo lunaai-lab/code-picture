@@ -2098,9 +2098,9 @@
             <small>Claude Code and Copilot command</small>
           </a>
         </li>
-        <li>
+        <li class="cli">
           <a class="map-link" href="#milestone-action">
-            <strong>GitHub Action</strong>
+            <strong>GitHub Action · shipped</strong>
             <small>Sticky PR comment</small>
           </a>
         </li>
@@ -2119,7 +2119,7 @@
         <li class="soon">Type-aware calls and per-commit views later.</li>
       </ul>
       <div class="blueprint-foot">
-        <span>CLI and /code-picture shipped, the rest planned</span>
+        <span>CLI, /code-picture and Action shipped, the rest planned</span>
         <span>Python first</span>
       </div>
     </figure>
@@ -2150,7 +2150,7 @@
       <li class="tool-card"><h3>Repo map <span class="tag">Shipped</span></h3><p>A module-level graph of the whole repository, built from the same analysis.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Mermaid + zoomable HTML <span class="tag">Shipped</span></h3><p>Mermaid that GitHub renders natively, and an offline HTML page with zoom, fit and node search. <code>clean</code> or hand-drawn <code>sketch</code> style.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3><code>/code-picture</code> command <span class="tag">Shipped</span></h3><p>In Claude Code or GitHub Copilot, <code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes: what changed, which callers it affects, and callers of deleted code.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>GitHub Action <span class="tag">Planned</span></h3><p>One sticky PR comment per pull request with the diagram, an unresolved-call count and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>GitHub Action <span class="tag">Shipped</span></h3><p>One sticky PR comment per pull request with the diagram, what it affects, an unresolved-call count, a link to the HTML and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Java, C# and Rust <span class="tag">Planned</span></h3><p>The same diagrams for Java, then C#, then Rust, through optional <code>codepicture[java]</code>, <code>[csharp]</code> and <code>[rust]</code> extras built on tree-sitter.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">Planned</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
     </ul>
@@ -2211,7 +2211,7 @@
           <p>One thin agent skill for Claude Code and GitHub Copilot that runs the CLI on your working tree, installed with <code>codepicture install-skill</code>.</p>
         </li>
         <li id="milestone-action" class="roadmap-item">
-          <h3>GitHub Action <span class="tag">Planned</span></h3>
+          <h3>GitHub Action <span class="tag">Shipped</span></h3>
           <p><code>--format comment</code> and an example workflow that posts one sticky comment per PR. Starts the internal pilot.</p>
         </li>
         <li class="roadmap-item">
@@ -2243,7 +2243,7 @@
 
     <section id="interfaces" tabindex="-1" class="doc-section deferred-section">
       <h2>Interfaces</h2>
-      <div class="callout-warn"><p><strong>Partly preview.</strong> The CLI and the <code>/code-picture</code> command work today. The GitHub Action describes the agreed design; its flags may change before it ships.</p></div>
+      <div class="callout-warn"><p><strong>Available now.</strong> The CLI, the <code>/code-picture</code> command and the GitHub Action work today. Java, C#, Rust and rendered files are planned.</p></div>
 
       <h3 id="cli">CLI <span class="tag">Shipped</span></h3>
       <figure class="code-block copyable">
@@ -2289,9 +2289,10 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
       </figure>
       <p>Install it once with <code>codepicture install-skill</code> (both agents, every repo) or <code>codepicture install-skill --scope project</code> (shared with the team in <code>.claude/skills</code>). The command only runs <code>codepicture</code>, only when you type it, and writes output to a temp folder, never into the repo. The same skill works in Claude Code, GitHub Copilot CLI and VS Code Copilot Chat.</p>
 
-      <h3 id="action">GitHub Action <span class="tag">Planned</span></h3>
+      <h3 id="action">GitHub Action <span class="tag">Shipped</span></h3>
       <ul>
-        <li>Runs on <code>pull_request</code> for changes to <code>**.py</code>, with <code>contents: read</code> and <code>pull-requests: write</code>. Never <code>pull_request_target</code>.</li>
+        <li>Copy <code>examples/workflows/codepicture.yml</code> from the repository to <code>.github/workflows/</code> and pin a release.</li>
+        <li>Runs on <code>pull_request</code> for changes to <code>**.py</code>. The job that reads the PR has <code>contents: read</code> only; a second job with <code>pull-requests: write</code> posts the comment and runs no PR code. Never <code>pull_request_target</code>.</li>
         <li>Posts one sticky comment, updated on each push, with the diagram, the head SHA it was built from, an unresolved-call footer and a 👍 / 👎 feedback prompt.</li>
         <li>Uploads the HTML (and, once rendered files ship, SVG, PNG, PDF) as a workflow artifact to download.</li>
         <li>Large PRs collapse into module boxes with a folded table; past GitHub’s comment size limit it posts a summary only.</li>

@@ -94,8 +94,10 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
 - **Installer**: `scripts/install.py` (+ `install.sh`/`install.ps1` wrappers) is stdlib-only and
   ships as a release asset; it is not part of the package. Private venv per user, launcher runs
   `python -I -m codepicture`. Behaviour and safety rules: `docs/install.md`.
-- README documents some not-yet-built features by milestone, not version (e.g. `--format
-  comment` is milestone 3, SVG/PNG/PDF milestone 7). `/code-picture` (milestone 2) ships as
+- README documents some not-yet-built features by milestone, not version (e.g. SVG/PNG/PDF
+  is milestone 7). The Action (milestone 3) is `render/comment.py` + `--format comment`, with
+  `examples/workflows/codepicture.yml` and its dogfood twin `.github/workflows/codepicture.yml`
+  (a test keeps them identical apart from the install step). `/code-picture` (milestone 2) ships as
   `src/codepicture/assets/skill/code-picture/SKILL.md` + `skill.py`; keep the dogfood copy in
   `.claude/skills/code-picture/` identical (a test checks it). ADRs' `v0.x` labels map to milestones in order. Check `cli.py` before assuming
   a flag exists.

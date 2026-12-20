@@ -16,6 +16,11 @@ commit titles are not clear to a user. Technical detail stays in `CHANGELOG.md`.
 - **Rust.** Install `codepicture[rust]` for the same pictures in Rust code. A call on a trait with several implementations shows a dashed edge to each one.
 - **C#.** Install `codepicture[csharp]` for the same pictures in C# code, including `partial` classes split across files.
 - **Java.** Install `codepicture[java]` and Java changes get the same pictures as Python: changed methods, their callers and callees, one box per file. Calls are followed through imports, base classes and declared types.
+
+## 0.5.0 - 2026-12-20
+
+### Added
+
 - **GitHub Action for pull requests.** Copy `examples/workflows/codepicture.yml` into your repo and every PR that touches Python gets one comment with the picture, a summary of what it affects and a link to the zoomable HTML. React 👍 or 👎 to tell us if it helped.
 
 ## 0.4.0 - 2026-12-20

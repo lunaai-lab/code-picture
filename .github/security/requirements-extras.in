@@ -1,0 +1,5 @@
+# Language extras for the test matrix (same pins as [project.optional-dependencies] in
+# pyproject.toml; keep them in step). Compile with:
+#   uv pip compile .github/security/requirements-extras.in --generate-hashes --universal --python-version 3.11 -o .github/security/requirements-extras.txt
+tree-sitter==0.27.0
+tree-sitter-java==0.23.5

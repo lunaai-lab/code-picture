@@ -207,6 +207,7 @@ class OverflowRow:
     group: str
     status: ChangeStatus
     role: str
+    id: str = ""  # symbol id (diff view)
 
 
 @dataclass

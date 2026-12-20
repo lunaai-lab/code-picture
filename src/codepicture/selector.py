@@ -102,6 +102,7 @@ def select_diff(dg: DiffGraph, *, max_nodes: int, depth: int, title: str) -> Vie
                     module,
                     dg.status.get(sid, ChangeStatus.UNCHANGED),
                     reach[sid].role,
+                    sid,
                 )
             )
     for sid in sorted(kept):

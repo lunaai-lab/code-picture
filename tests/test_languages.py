@@ -6,7 +6,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from codepicture.graph import build_graph
-from codepicture.languages import EXTENSIONS, LANGUAGES, language_for
+from codepicture.languages import EXTENSIONS, LANGUAGES, language_for, selected
+from codepicture.languages.java import JavaLanguage
 from codepicture.languages.python import PythonLanguage
 from codepicture.models import (
     CallSite,
@@ -19,11 +20,14 @@ from codepicture.models import (
 )
 
 
-def test_registry_has_python_only_for_now() -> None:
-    assert [lang.name for lang in LANGUAGES] == ["python"]
-    assert EXTENSIONS == (".py",)
+def test_registry() -> None:
+    assert [lang.name for lang in LANGUAGES] == ["python", "java"]
+    assert EXTENSIONS == (".py", ".java")
     assert isinstance(language_for("src/a.py"), PythonLanguage)
-    assert language_for("src/A.java") is None
+    assert isinstance(language_for("src/A.java"), JavaLanguage)
+    assert language_for("src/a.rb") is None
+    assert [lang.name for lang in selected(())] == ["python", "java"]
+    assert [lang.name for lang in selected(("java",))] == ["java"]
     assert LANGUAGES[0].available()
     assert LANGUAGES[0].extra == ""
     assert "append" in LANGUAGES[0].base_denylist()

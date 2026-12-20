@@ -8,6 +8,17 @@ when one exists for that version.
 
 ## Unreleased
 
+- Java support through the optional `codepicture[java]` extra (tree-sitter 0.27.0,
+  tree-sitter-java 0.23.5; the core still has no dependencies). Per ADR 0005: file boxes,
+  native qualified ids, merged overloads, declared-type resolution, `.java` files skipped
+  with an install hint when the extra is missing, files with syntax errors skipped.
+- Config: root `.codepicture.toml` as an alternative to `[tool.codepicture]` (both is an
+  error), `languages` and `exclude_defaults` keys; Java default excludes `**/target/`,
+  `**/build/`, `**/bin/`.
+- Empty diagrams now say "No functions changed." / "No source files found." (were
+  Python-specific).
+- Example and dogfood Action workflows also trigger on `**.java` and install `[all]`.
+
 - GitHub Action: `--format comment` renders the sticky PR comment (marker, head SHA, `clean`
   Mermaid, impact summary, `<details>` overflow table, footer, artifact link, 👍/👎 prompt,
   summary-only fallback past 65,536 characters) and `--artifact-url URL` links the HTML.

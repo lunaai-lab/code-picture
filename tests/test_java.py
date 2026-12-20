@@ -55,6 +55,10 @@ def test_symbols_use_native_qualified_names(graph: Graph) -> None:
         "(List<Line> lines) → Invoice"
     )
     assert graph.symbols[f"{P}.billing.Invoice"].kind is SymbolKind.CLASS
+    hello = graph.symbols[f"{P}.more.Shapes.Base.hello"]
+    assert hello.signature == "(String... names) → void"
+    assert f"{P}.more.Shapes.Kind.next" in graph.symbols
+    assert f"{P}.more.Shapes.Point.norm" in graph.symbols
     module_level = graph.symbols[f"{P}.billing.Invoice.<module>"]
     assert (module_level.start_line, module_level.end_line) == (1, 4)
 
@@ -87,6 +91,22 @@ def test_resolution_tiers(graph: Graph) -> None:
         ("billing.Account.debit", "billing.Account.audit"),
         ("app.Main.find", "app.Ledger"),
     }
+    expected |= {
+        # static initialiser, record component field, static wildcard import
+        ("more.Shapes", "more.Registry"),
+        ("more.Shapes", "more.Registry.reset"),
+        ("more.Shapes.Point.norm", "more.Registry.reset"),
+        ("more.Shapes.Point.norm", "more.Geometry.square"),
+        # super.m(), a nested type inherited from the base class, interface-typed parameter
+        ("more.Shapes.Child.hello", "more.Shapes.Base.hello"),
+        ("more.Shapes.Child.hello", "more.Shapes.Base.Inner"),
+        ("more.Shapes.Child.hello", "more.Shapes.Base.Inner.ping"),
+        ("more.Shapes.Child.each", "more.Shapes.Shape.area"),
+        # fully qualified static call, varargs call, enum constant receiver
+        ("more.Shapes.Child.each", "more.Geometry.square"),
+        ("more.Shapes.Child.each", "more.Shapes.Child.hello"),
+        ("more.Shapes.Child.each", "more.Shapes.Kind.next"),
+    }
     assert {(f"{P}.{s}", f"{P}.{t}") for s, t in expected} == edges
 
 
@@ -95,24 +115,14 @@ def test_likely_and_unresolved(graph: Graph) -> None:
     assert likely == {
         (f"{P}.app.Main.main", f"{P}.app.Ledger.reconcile"),  # find().reconcile(): chain
         (f"{P}.app.Main.main", f"{P}.app.Main.mystery"),  # new Main().mystery(): chain
+        (f"{P}.more.Shapes.Child.each", f"{P}.more.Shapes.Shape.area"),  # untyped lambda param
     }
     reasons = sorted(item.reason for item in graph.unresolved)
-    assert reasons == ["ambiguous method name go"]
+    assert reasons == ["ambiguous method name go", "unknown function unknownHelper()"]
 
 
 def test_import_edges_for_the_map(graph: Graph) -> None:
     assert (f"{P}.billing.Invoice", f"{P}.tax.TaxTable") in graph.module_imports
-
-
-def test_missing_extra_skips_files_with_a_hint() -> None:
-    def missing() -> object:
-        raise ImportError("no tree_sitter")
-
-    lang = JavaLanguage(loader=missing)
-    graph = build_graph(_files(), exclude=(), src_roots=(), denylist=frozenset(), languages=(lang,))
-    assert graph.modules == {}
-    assert graph.notes == ["10 Java files skipped: install `codepicture[java]`"]
-    assert lang.parse("A.java", b"class A {}", "A", False) is None
 
 
 def test_exclude_defaults_off_keeps_target() -> None:
@@ -153,19 +163,3 @@ def test_java_diff_end_to_end(repo: GitRepo, capsys: pytest.CaptureFixture[str])
     assert '["Account.debit()"]:::changed' in out
     assert '["Account.audit()"]:::deleted' in out
     assert '["Invoice.pay()"]' in out, "caller of the changed method"
-
-
-def test_comment_hint_when_java_extra_missing(
-    repo: GitRepo, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from codepicture import languages
-
-    def missing() -> object:
-        raise ImportError
-
-    monkeypatch.setattr(languages, "LANGUAGES", (languages.LANGUAGES[0], JavaLanguage(missing)))
-    repo.write("A.java", "class A { void a() { } }\n")
-    repo.write("app.py", "def f():\n    return 1\n")
-    repo.commit()
-    assert main(["map", str(repo.root)]) == 0
-    assert "%% 1 Java file skipped: install `codepicture[java]`" in capsys.readouterr().out

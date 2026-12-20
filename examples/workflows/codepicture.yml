@@ -6,7 +6,7 @@ name: CodePicture
 # Docs: https://github.com/lunaai-lab/code-picture#github-action
 on:
   pull_request:
-    paths: ["**.py"] # `*.py` would only match the repo root
+    paths: ["**.py", "**.java"] # `*.py` would only match the repo root
 
 # Jobs widen this per job; nothing gets more than it needs.
 permissions: {}
@@ -38,10 +38,11 @@ jobs:
           python-version: "3.13"
       - name: Install codepicture
         # Pin a release tag that has `--format comment` (milestone 3 or later); a commit SHA
-        # is safer still. The Python code has no dependencies; pip fetches hatchling to build.
+        # is safer still. `[all]` adds the pinned tree-sitter parsers for Java; drop it for
+        # Python-only repos (no dependencies then). pip fetches hatchling to build.
         env:
           CODEPICTURE_REF: v0.0.0 # replace with a real release tag or commit SHA
-        run: python -m pip install "codepicture @ git+https://github.com/lunaai-lab/code-picture@${CODEPICTURE_REF}"
+        run: python -m pip install "codepicture[all] @ git+https://github.com/lunaai-lab/code-picture@${CODEPICTURE_REF}"
       - name: Draw the HTML diagram
         run: codepicture diff . --base "$BASE_SHA" --head "$HEAD_SHA" --format html --out build/codepicture
       - name: Upload the HTML diagram

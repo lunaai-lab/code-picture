@@ -195,8 +195,8 @@ class TypedResolver:
         sid = self.find_method(type_id, call.method)
         if sid:
             return Outcome("edge", sid)
-        if self._has_external_base(type_id):
-            return _EXTERNAL
+        if self._has_external_base(type_id) or call.method in self.denylist:
+            return _EXTERNAL  # inherited from a library type, or Object/String-like methods
         return Outcome("unresolved", reason=f"no method {call.method} on {type_id}")
 
     def _by_method_name(self, call: CallSite) -> Outcome:
@@ -260,7 +260,9 @@ class TypedResolver:
                 found = self.find_method(package, call.method)
                 if found:
                     return Outcome("edge", found)
-        if context and any(self._has_external_base(t) for t in self._enclosing(context)):
+        if call.method in self.denylist or (
+            context and any(self._has_external_base(t) for t in self._enclosing(context))
+        ):
             return _EXTERNAL
         return Outcome("unresolved", reason=f"unknown function {call.text}")
 
@@ -276,6 +278,12 @@ class TypedResolver:
         type_id = self.resolve_type(".".join(receiver), info, context)
         if type_id:
             return self._method_on(type_id, call)
+        if len(receiver) > 1:  # Type.CONSTANT.m(): a static field or enum constant
+            owner = self.resolve_type(".".join(receiver[:-1]), info, context)
+            found = self.field_type(owner, receiver[-1]) if owner else None
+            if found is not None:
+                written, owner_info, owner_context = found
+                return self._method_on(self.resolve_type(written, owner_info, owner_context), call)
         if receiver and receiver[0][:1].isupper():
             return _EXTERNAL  # a type outside the repo, e.g. Math.max(), System.out.println()
         return self._by_method_name(call)

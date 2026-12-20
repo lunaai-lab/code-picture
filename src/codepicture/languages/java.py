@@ -151,6 +151,9 @@ class _Extractor:
         type_id = f"{prefix}.{name}" if prefix else name
         qualname = type_id.removeprefix(f"{info.package}.") if info.package else type_id
         decl = TypeDecl(type_id, name, outer=outer)
+        implicit = {"enum_declaration": "Enum", "record_declaration": "Record"}
+        if node.type in implicit:  # java.lang base: values(), ordinal(), equals(), ...
+            decl.bases.append(implicit[node.type])
         info.types[type_id] = decl
         info.symbols[type_id] = Symbol(
             type_id,
@@ -196,7 +199,10 @@ class _Extractor:
                         self._method(inner, decl, qualname)
                     elif inner.type in _TYPES:
                         self._type(inner, outer=type_id)
-            elif member.type in ("static_initializer", "block", "enum_constant"):
+            elif member.type == "enum_constant":
+                decl.fields[_text(member.child_by_field_name("name"))] = name
+                self._calls(member, type_id, {}, decl)
+            elif member.type in ("static_initializer", "block"):
                 self._calls(member, type_id, {}, decl)
 
     def _method(self, node: Any, decl: TypeDecl, type_qualname: str) -> None:
@@ -261,11 +267,17 @@ class _Extractor:
                         if value is not None and value.type == "object_creation_expression":
                             local_type = _text(value.child_by_field_name("type"))
                     locals_[_text(declarator.child_by_field_name("name"))] = local_type
-            elif kind in ("enhanced_for_statement", "catch_formal_parameter"):
-                type_node = current.child_by_field_name("type")
+            elif kind == "enhanced_for_statement":
+                written = _text(current.child_by_field_name("type"))
+                locals_[_text(current.child_by_field_name("name"))] = (
+                    "" if written == "var" else written
+                )
+            elif kind == "catch_formal_parameter":
+                types = [c for c in current.named_children if c.type == "catch_type"]
+                caught = [_text(t) for t in types[0].named_children] if types else []
                 name_node = current.child_by_field_name("name")
-                if type_node is not None and name_node is not None:
-                    locals_[_text(name_node)] = _text(type_node)
+                if name_node is not None:  # a multi-catch has no single type
+                    locals_[_text(name_node)] = caught[0] if len(caught) == 1 else ""
             elif kind == "lambda_expression":
                 params = current.child_by_field_name("parameters")
                 if params is not None and params.type == "identifier":

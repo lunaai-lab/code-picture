@@ -21,7 +21,26 @@ from scripts import install
 # ---- helpers ------------------------------------------------------------------------------------
 
 
-def make_wheel(dest: Path, version: str) -> Path:
+EXTRAS_METADATA = (
+    "Provides-Extra: java\n"
+    "Requires-Dist: tree-sitter-java==0.23.5; extra == 'java'\n"
+    "Requires-Dist: tree-sitter==0.27.0; extra == 'java'\n"
+    "Provides-Extra: rust\n"
+    'Requires-Dist: tree_sitter.Rust==0.24.2; extra == "rust"\n'
+    "Requires-Dist: tree-sitter==0.27.0; extra == 'rust'\n"
+)
+LOCK = (
+    "# generated\n"
+    "tree-sitter==0.27.0 \\\n"
+    f"    --hash=sha256:{'1' * 64} \\\n"
+    f"    --hash=sha256:{'2' * 64}\n"
+    "    # via -r requirements-extras.in\n"
+    f"tree-sitter-java==0.23.5 --hash=sha256:{'3' * 64}\n"
+    f"tree-sitter-rust==0.24.2 --hash=sha256:{'4' * 64}\n"
+)
+
+
+def make_wheel(dest: Path, version: str, extras: str = EXTRAS_METADATA) -> Path:
     """A minimal pure-Python codepicture wheel whose `--version` prints the version."""
     files = {
         "codepicture/__init__.py": f'__version__ = "{version}"\n',
@@ -34,7 +53,7 @@ def make_wheel(dest: Path, version: str) -> Path:
             "    print('args', sys.argv[1:])\n"
         ),
         f"codepicture-{version}.dist-info/METADATA": (
-            f"Metadata-Version: 2.1\nName: codepicture\nVersion: {version}\n"
+            f"Metadata-Version: 2.1\nName: codepicture\nVersion: {version}\n{extras}"
         ),
         f"codepicture-{version}.dist-info/WHEEL": (
             "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
@@ -81,6 +100,7 @@ class FakeRunner:
         self.prints = prints
         self.version = ""
         self.calls: list[list[str]] = []
+        self.extras: list[str] = []
 
     def __call__(self, cmd: Sequence[str]) -> subprocess.CompletedProcess[str]:
         cmd = list(cmd)
@@ -92,6 +112,14 @@ class FakeRunner:
             py.parent.mkdir(parents=True)
             py.write_text("python")
             return subprocess.CompletedProcess(cmd, 0, "", "")
+        if "-r" in cmd:
+            if self.fail_step == "extras":
+                return subprocess.CompletedProcess(cmd, 1, "", "No matching distribution")
+            self.extras.append(Path(cmd[-1]).read_text())
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        if "-c" in cmd:
+            code = 1 if self.fail_step == "import" else 0
+            return subprocess.CompletedProcess(cmd, code, "", "no module")
         if "pip" in cmd:
             if self.fail_step == "pip":
                 return subprocess.CompletedProcess(cmd, 1, "", "pip broke")
@@ -628,3 +656,181 @@ def test_real_install_upgrade_uninstall(tmp_path: Path) -> None:
 
     assert go("--uninstall") == 0
     assert not home.exists() and not launcher.exists()
+
+
+# ---- language extras ----------------------------------------------------------------------------
+
+
+def test_parse_extras() -> None:
+    assert install.parse_extras(" Rust, java,,java ") == ["java", "rust"]
+    assert install.parse_extras("none") == [] == install.parse_extras("")
+    with pytest.raises(install.UsageError, match="not an extra name"):
+        install.parse_extras("java;rm")
+
+
+def test_wheel_extras_reads_pins_from_metadata(tmp_path: Path) -> None:
+    wheel = make_wheel(tmp_path, "1.0.0")
+    assert install.wheel_extras(wheel) == {
+        "java": {"tree-sitter-java": "0.23.5", "tree-sitter": "0.27.0"},
+        "rust": {"tree-sitter-rust": "0.24.2", "tree-sitter": "0.27.0"},
+    }
+    (tmp_path / "x").mkdir()
+    loose = make_wheel(tmp_path / "x", "1.0.0", "Requires-Dist: a>=1; extra == 'java'\n")
+    with pytest.raises(install.InstallError, match="cannot pin"):
+        install.wheel_extras(loose)
+    bad = tmp_path / "bad.whl"
+    bad.write_bytes(b"nope")
+    with pytest.raises(install.InstallError, match="not a valid wheel"):
+        install.wheel_extras(bad)
+    empty = tmp_path / "empty.whl"
+    zipfile.ZipFile(empty, "w").close()
+    with pytest.raises(install.InstallError, match="METADATA"):
+        install.wheel_extras(empty)
+
+
+def test_parse_lock() -> None:
+    lock = install.parse_lock(LOCK.replace("\n", "\r\n"))
+    assert lock["tree-sitter"] == ("0.27.0", ["1" * 64, "2" * 64])
+    assert lock["tree-sitter-java"] == ("0.23.5", ["3" * 64])
+    with pytest.raises(install.InstallError, match="not pinned"):
+        install.parse_lock("tree-sitter>=0.27\n")
+    with pytest.raises(install.InstallError, match="--hash"):
+        install.parse_lock("tree-sitter==0.27.0\n")
+    with pytest.raises(install.InstallError, match="--hash"):
+        install.parse_lock(f"tree-sitter==0.27.0 --hash=sha256:{HEX} --index-url=x\n")
+
+
+def bundle_with_lock(folder: Path, version: str, lock: str = LOCK, listed: bool = True) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    wheel = make_wheel(folder, version)
+    (folder / install.EXTRAS_LOCK).write_text(lock)
+    listed_files = [wheel, folder / install.EXTRAS_LOCK] if listed else [wheel]
+    (folder / "SHA256SUMS").write_text(sums_for(*listed_files))
+    return wheel
+
+
+def test_extras_requirements(tmp_path: Path) -> None:
+    wheel = bundle_with_lock(tmp_path / "b", "1.0.0")
+    pkg = install.local_wheel(wheel, None)
+    assert pkg.lock_verified and pkg.extras_lock == (tmp_path / "b" / install.EXTRAS_LOCK)
+    reqs = install.extras_requirements(["java"], pkg)
+    assert reqs == (
+        f"tree-sitter==0.27.0 --hash=sha256:{'1' * 64} --hash=sha256:{'2' * 64}\n"
+        f"tree-sitter-java==0.23.5 --hash=sha256:{'3' * 64}\n"
+    )
+    assert install.extras_modules(reqs) == ["tree_sitter", "tree_sitter_java"]
+    with pytest.raises(install.UsageError, match="no extra csharp .offers: java, rust"):
+        install.extras_requirements(["csharp"], pkg)
+    stale = bundle_with_lock(tmp_path / "s", "1.0.0", LOCK.replace("0.24.2", "0.24.1"))
+    with pytest.raises(install.InstallError, match="does not lock tree-sitter-rust==0.24.2"):
+        install.extras_requirements(["rust"], install.local_wheel(stale, None))
+    no_lock = make_wheel(tmp_path, "1.0.0")
+    with pytest.raises(install.InstallError, match="no requirements-extras.txt"):
+        install.extras_requirements(["java"], install.local_wheel(no_lock, None))
+
+
+def test_local_wheel_lock_checksums(tmp_path: Path) -> None:
+    wheel = bundle_with_lock(tmp_path / "u", "1.0.0", listed=False)
+    pkg = install.local_wheel(wheel, None)
+    assert pkg.extras_lock is not None and not pkg.lock_verified
+    wheel = bundle_with_lock(tmp_path / "t", "1.0.0")
+    (tmp_path / "t" / install.EXTRAS_LOCK).write_text(LOCK + "\n")
+    with pytest.raises(install.InstallError, match="checksum mismatch"):
+        install.local_wheel(wheel, None)
+
+
+def make_release_zip_with_lock(dest: Path, version: str) -> Path:
+    folder = f"codepicture-{version}"
+    path = dest / f"{folder}.zip"
+    built = make_wheel(dest, version)
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.write(built, f"{folder}/{built.name}")
+        zf.writestr(f"{folder}/{install.EXTRAS_LOCK}", LOCK)
+    return path
+
+
+def test_fetch_release_takes_the_lock_out_of_the_zip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = tmp_path / "rel"
+    src.mkdir()
+    archive = make_release_zip_with_lock(src, "2.0.0")
+    sums = sums_for(archive).encode()
+
+    def fetch(url: str) -> bytes:
+        return sums if url.endswith("/SHA256SUMS") else archive.read_bytes()
+
+    dest = tmp_path / "dl"
+    dest.mkdir()
+    pkg = install.fetch_release(None, dest, fetch)
+    assert pkg.lock_verified and pkg.extras_lock is not None
+    assert pkg.extras_lock.read_text() == LOCK
+    assert install.lock_from_zip(make_release_zip(tmp_path, "2.0.1").read_bytes(), "2.0.1") is None
+    with pytest.raises(install.InstallError, match="not a valid zip"):
+        install.lock_from_zip(b"nope", "2.0.0")
+    monkeypatch.setattr(install, "MAX_WHEEL_BYTES", 10)
+    with pytest.raises(install.InstallError, match="too large"):
+        install.lock_from_zip(archive.read_bytes(), "2.0.0")
+
+
+def test_extras_flow_install_keep_change_remove(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bundle = tmp_path / "codepicture-1.0.0"
+    wheel = bundle_with_lock(bundle, "1.0.0")
+    runner = FakeRunner(False)
+    home = tmp_path / "home"
+
+    def go(*argv: str) -> int:
+        return fake_main(tmp_path, list(argv), runner=runner, script_dir=bundle)
+
+    assert go("--extras", "java") == 0
+    out = capsys.readouterr().out
+    assert "Installed codepicture 1.0.0 with extras java:" in out
+    assert "not verified" not in out
+    manifest = install.read_manifest(home)
+    assert manifest is not None and manifest.extras == ["java"]
+    assert runner.extras == [
+        install.extras_requirements(["java"], install.local_wheel(wheel, None))
+    ]
+    pip = next(c for c in runner.calls if "-r" in c)
+    assert {"--require-hashes", "--no-deps", ":all:"} <= set(pip)
+    imports = next(c for c in runner.calls if "-c" in c)
+    assert imports[-1] == "import tree_sitter, tree_sitter_java" and "-I" in imports
+    assert (Path(manifest.venv) / "codepicture-extras.txt").is_file()
+
+    assert go() == 0  # same version, extras kept: no-op
+    assert "already installed" in capsys.readouterr().out
+    assert go("--extras", "java,rust") == 0  # same version, new extras: rebuild
+    manifest = install.read_manifest(home)
+    assert manifest is not None and manifest.extras == ["java", "rust"]
+    assert go("--upgrade", "--force", "--wheel", str(wheel)) == 0  # upgrade keeps them
+    manifest = install.read_manifest(home)
+    assert manifest is not None and manifest.extras == ["java", "rust"]
+    assert len(runner.extras) == 3
+    assert go("--extras", "none") == 0
+    manifest = install.read_manifest(home)
+    assert manifest is not None and manifest.extras == []
+    assert len(runner.extras) == 3
+    assert go("--uninstall", "--extras", "java") == 2
+
+
+def test_extras_unverified_lock_warns(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    wheel = bundle_with_lock(tmp_path / "w", "1.0.0", listed=False)
+    assert fake_main(tmp_path, ["--wheel", str(wheel), "--extras", "rust"]) == 0
+    assert "requirements-extras.txt is not listed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("step", "message"),
+    [("extras", "downloaded from PyPI"), ("import", "loading the language extras")],
+)
+def test_failed_extras_leave_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], step: str, message: str
+) -> None:
+    wheel = bundle_with_lock(tmp_path / "w", "1.0.0")
+    runner = FakeRunner(False, fail_step=step)
+    assert fake_main(tmp_path, ["--wheel", str(wheel), "--extras", "java"], runner=runner) == 1
+    assert message in capsys.readouterr().err
+    assert list((tmp_path / "home").glob("venv-*")) == []
+    assert not (tmp_path / "bin").exists()

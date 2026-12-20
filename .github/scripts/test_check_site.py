@@ -44,7 +44,7 @@ class CheckSiteTests(unittest.TestCase):
         self.assertEqual(check_site.check_html("p.html", page), [])
 
     def test_external_navigation_links_are_allowed(self) -> None:
-        page = '<a href="https://github.com/lunaai-lab/code-picture">repo</a>'
+        page = '<a href="https://github.com/lunacloud-ai-dev/code-picture">repo</a>'
         self.assertEqual(check_site.check_html("p.html", page), [])
 
     def test_unknown_placeholder_is_flagged(self) -> None:

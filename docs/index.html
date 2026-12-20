@@ -2053,7 +2053,7 @@
           <li><a href="#security">Security</a></li>
           <li><a href="#whats-new">What's new</a></li>
           <li><a href="#docs">Docs</a></li>
-          <li class="menu-repo-item"><a href="https://github.com/lunaai-lab/code-picture">View on GitHub <span aria-hidden="true">↗</span></a></li>
+          <li class="menu-repo-item"><a href="https://github.com/lunacloud-ai-dev/code-picture">View on GitHub <span aria-hidden="true">↗</span></a></li>
         </ul>
       </nav>
 
@@ -2073,7 +2073,7 @@
             <span class="visually-hidden">Switch to light theme</span>
           </span>
         </button>
-        <a class="repo-link" href="https://github.com/lunaai-lab/code-picture">
+        <a class="repo-link" href="https://github.com/lunacloud-ai-dev/code-picture">
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.63 5.47 7.7.4.08.55-.18.55-.39v-1.36c-2.23.5-2.7-1.1-2.7-1.1-.36-.95-.89-1.2-.89-1.2-.73-.51.06-.5.06-.5.81.06 1.24.85 1.24.85.72 1.26 1.88.9 2.34.69.07-.53.28-.9.51-1.11-1.78-.21-3.65-.91-3.65-4.02 0-.89.31-1.61.82-2.18-.08-.21-.36-1.03.08-2.15 0 0 .67-.22 2.2.83A7.4 7.4 0 0 1 8 4.93c.68 0 1.36.09 2 .27 1.53-1.05 2.2-.83 2.2-.83.44 1.12.16 1.94.08 2.15.51.57.82 1.29.82 2.18 0 3.12-1.87 3.81-3.65 4.02.29.25.54.73.54 1.47v2.18c0 .21.15.47.55.39C13.71 14.76 16 11.72 16 8.13 16 3.64 12.42 0 8 0Z"/>
           </svg>
@@ -2093,7 +2093,7 @@
       <p class="lead">CodePicture turns a Python pull request into a diagram. It shows which functions the change adds, changes or deletes, who calls them, and what they call, so reviewers can answer “what does this touch?” in seconds instead of minutes of scrolling.</p>
       <div class="actions">
         <a class="btn-primary" href="#download">Download v{{VERSION}} <span aria-hidden="true">↓</span></a>
-        <a class="btn-secondary" href="https://github.com/lunaai-lab/code-picture">View on GitHub <span aria-hidden="true">↗</span></a>
+        <a class="btn-secondary" href="https://github.com/lunacloud-ai-dev/code-picture">View on GitHub <span aria-hidden="true">↗</span></a>
       </div>
       <ul class="hero-meta" role="list">
         <li>Python 3.11+</li>
@@ -2149,13 +2149,13 @@
 
   <section id="download" tabindex="-1" class="download-section">
     <h2>Download the latest release</h2>
-    <p>One archive holds everything: the installer for macOS, Linux and Windows, the wheel, the source, and a <code>README.md</code> on install, use, upgrade, uninstall and known issues. Unpack it and, in the <code>codepicture-{{VERSION}}/</code> folder, run <code>python3 -I install.py</code> (<code>py -3 -I install.py</code> on Windows). Python 3.11+ is all it needs; add <code>--extras java,csharp,rust</code> for the other languages. <a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/install.md">Install guide</a></p>
+    <p>One archive holds everything: the installer for macOS, Linux and Windows, the wheel, the source, and a <code>README.md</code> on install, use, upgrade, uninstall and known issues. Unpack it and, in the <code>codepicture-{{VERSION}}/</code> folder, run <code>python3 -I install.py</code> (<code>py -3 -I install.py</code> on Windows). Python 3.11+ is all it needs; add <code>--extras java,csharp,rust</code> for the other languages. <a href="https://github.com/lunacloud-ai-dev/code-picture/blob/main/docs/install.md">Install guide</a></p>
     <ul class="dl">
       <li><a class="dl-link" href="downloads/codepicture-{{VERSION}}.zip">codepicture-{{VERSION}}.zip</a></li>
       <li><a class="dl-link" href="downloads/codepicture-{{VERSION}}.tar.gz">codepicture-{{VERSION}}.tar.gz</a></li>
       <li><a class="dl-link" href="downloads/SHA256SUMS">SHA256SUMS</a></li>
     </ul>
-    <p class="note">Current version: {{VERSION}} · Released {{RELEASE_DATE}}. These files are always the latest release, also on <a href="https://github.com/lunaai-lab/code-picture/releases/latest">GitHub Releases</a>. Check the archive with <code>sha256sum --check SHA256SUMS</code> (or <code>Get-FileHash</code> on Windows). See the <a href="#known-issues">known issues</a> before you start.</p>
+    <p class="note">Current version: {{VERSION}} · Released {{RELEASE_DATE}}. These files are always the latest release, also on <a href="https://github.com/lunacloud-ai-dev/code-picture/releases/latest">GitHub Releases</a>. Check the archive with <code>sha256sum --check SHA256SUMS</code> (or <code>Get-FileHash</code> on Windows). See the <a href="#known-issues">known issues</a> before you start.</p>
   </section>
 
   <section class="band">
@@ -2176,9 +2176,9 @@
       <li class="tool-card"><h3>Install, upgrade, uninstall</h3><p>One installer for macOS, Linux and Windows that checks <code>SHA256SUMS</code>, keeps a private environment and adds a <code>codepicture</code> command. <code>codepicture help</code> lists every command.</p><a class="tool-card-link" href="#download">Download <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3><code>/code-picture</code> command</h3><p>In Claude Code, GitHub Copilot, Gemini CLI or Google Antigravity, <code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes: what changed, which callers it affects, and callers of deleted code.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>GitHub Action</h3><p>One sticky PR comment per pull request with the diagram, what it affects, an unresolved-call count, a link to the HTML and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Java</h3><p>The same diagrams for Java through the optional <code>codepicture[java]</code> extra, built on tree-sitter. Calls resolve through imports, base classes and declared types.</p><a class="tool-card-link" href="https://github.com/lunaai-lab/code-picture#milestones-4-to-6-java-c-and-rust">Language details <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>C#</h3><p>C# through the optional <code>codepicture[csharp]</code> extra, including <code>partial</code> classes across files and parent-namespace lookups.</p><a class="tool-card-link" href="https://github.com/lunaai-lab/code-picture#milestones-4-to-6-java-c-and-rust">Language details <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3>Rust</h3><p>Rust through the optional <code>codepicture[rust]</code> extra: module paths, <code>use</code> trees, <code>impl</code> blocks and traits, with a dashed edge to each impl of a trait call.</p><a class="tool-card-link" href="https://github.com/lunaai-lab/code-picture#milestones-4-to-6-java-c-and-rust">Language details <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Java</h3><p>The same diagrams for Java through the optional <code>codepicture[java]</code> extra, built on tree-sitter. Calls resolve through imports, base classes and declared types.</p><a class="tool-card-link" href="https://github.com/lunacloud-ai-dev/code-picture#milestones-4-to-6-java-c-and-rust">Language details <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>C#</h3><p>C# through the optional <code>codepicture[csharp]</code> extra, including <code>partial</code> classes across files and parent-namespace lookups.</p><a class="tool-card-link" href="https://github.com/lunacloud-ai-dev/code-picture#milestones-4-to-6-java-c-and-rust">Language details <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3>Rust</h3><p>Rust through the optional <code>codepicture[rust]</code> extra: module paths, <code>use</code> trees, <code>impl</code> blocks and traits, with a dashed edge to each impl of a trait call.</p><a class="tool-card-link" href="https://github.com/lunacloud-ai-dev/code-picture#milestones-4-to-6-java-c-and-rust">Language details <span aria-hidden="true">→</span></a></li>
       <li class="tool-card tool-card-planned"><h3>SVG, PNG, PDF <span class="tag tag-planned">Planned</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
     </ul>
   </section>
@@ -2334,7 +2334,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
         <li>The analysed code is parsed with <code>ast</code>. It is never imported or executed.</li>
         <li>No runtime dependencies. Other languages and rendering to SVG, PNG and PDF live in optional extras.</li>
         <li>The Action uses <code>pull_request</code> with minimal permissions, never <code>pull_request_target</code>.</li>
-        <li>CI pins every GitHub Action to a full commit SHA, hash-locks its tools, and runs a red-flag scan on every change. See <a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/ci.md">CI and releases</a>.</li>
+        <li>CI pins every GitHub Action to a full commit SHA, hash-locks its tools, and runs a red-flag scan on every change. See <a href="https://github.com/lunacloud-ai-dev/code-picture/blob/main/docs/ci.md">CI and releases</a>.</li>
         <li>v0 targets Luna.AI Lab’s internal Python, Java, C# and Rust repositories. Fork PRs and public repos are out of scope for now.</li>
       </ul>
     </section>
@@ -2342,15 +2342,15 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
     <section id="docs" tabindex="-1" class="doc-section deferred-section">
       <h2>Design documents</h2>
       <ul>
-        <li><a href="https://github.com/lunaai-lab/code-picture#readme">README</a>: problem, users, scope and interfaces.</li>
-        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0001-v0-scope-and-architecture.md">ADR 0001</a>: v0 scope and architecture.</li>
-        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0002-v0.1-implementation-decisions.md">ADR 0002</a>: v0.1 implementation decisions.</li>
-        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0003-local-worktree-and-claude-code-command.md">ADR 0003</a>: working-tree view, Claude Code command and release order.</li>
-        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0006-code-picture-for-claude-and-copilot.md">ADR 0006</a>: <code>/code-picture</code> in Claude Code and GitHub Copilot.</li>
-        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0008-code-picture-for-gemini-and-antigravity.md">ADR 0008</a>: <code>/code-picture</code> in Gemini CLI and Google Antigravity.</li>
-        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/adr/0005-java-csharp-rust-support.md">ADR 0005</a>: Java, C# and Rust support.</li>
-        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/docs/plan/v0.1-implementation-plan.md">v0.1 implementation plan</a>.</li>
-        <li><a href="https://github.com/lunaai-lab/code-picture/blob/main/CHANGELOG.md">Changelog</a>.</li>
+        <li><a href="https://github.com/lunacloud-ai-dev/code-picture#readme">README</a>: problem, users, scope and interfaces.</li>
+        <li><a href="https://github.com/lunacloud-ai-dev/code-picture/blob/main/docs/adr/0001-v0-scope-and-architecture.md">ADR 0001</a>: v0 scope and architecture.</li>
+        <li><a href="https://github.com/lunacloud-ai-dev/code-picture/blob/main/docs/adr/0002-v0.1-implementation-decisions.md">ADR 0002</a>: v0.1 implementation decisions.</li>
+        <li><a href="https://github.com/lunacloud-ai-dev/code-picture/blob/main/docs/adr/0003-local-worktree-and-claude-code-command.md">ADR 0003</a>: working-tree view, Claude Code command and release order.</li>
+        <li><a href="https://github.com/lunacloud-ai-dev/code-picture/blob/main/docs/adr/0006-code-picture-for-claude-and-copilot.md">ADR 0006</a>: <code>/code-picture</code> in Claude Code and GitHub Copilot.</li>
+        <li><a href="https://github.com/lunacloud-ai-dev/code-picture/blob/main/docs/adr/0008-code-picture-for-gemini-and-antigravity.md">ADR 0008</a>: <code>/code-picture</code> in Gemini CLI and Google Antigravity.</li>
+        <li><a href="https://github.com/lunacloud-ai-dev/code-picture/blob/main/docs/adr/0005-java-csharp-rust-support.md">ADR 0005</a>: Java, C# and Rust support.</li>
+        <li><a href="https://github.com/lunacloud-ai-dev/code-picture/blob/main/docs/plan/v0.1-implementation-plan.md">v0.1 implementation plan</a>.</li>
+        <li><a href="https://github.com/lunacloud-ai-dev/code-picture/blob/main/CHANGELOG.md">Changelog</a>.</li>
       </ul>
     </section>
 
@@ -2364,7 +2364,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
           <summary><span class="summary-title">Known issues and limitations</span><span class="summary-meta">v{{VERSION}}</span></summary>
           <div class="details-body">
 {{KNOWN_ISSUES}}
-            <p>From the <code>README.md</code> in the v{{VERSION}} archive. Report bugs in <a href="https://github.com/lunaai-lab/code-picture/issues">GitHub issues</a>.</p>
+            <p>From the <code>README.md</code> in the v{{VERSION}} archive. Report bugs in <a href="https://github.com/lunacloud-ai-dev/code-picture/issues">GitHub issues</a>.</p>
           </div>
         </details>
       </div>
@@ -2385,7 +2385,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
     CodePicture
   </strong>
   <span><button type="button" class="footer-link-button" command="show-modal" commandfor="license-dialog">MIT licensed</button> · Developed by Luna.AI Lab 2026 · v{{VERSION}} · Site updated: {{SITE_UPDATED}}</span>
-  <a href="https://github.com/lunaai-lab/code-picture">View on GitHub <span aria-hidden="true">↗</span></a>
+  <a href="https://github.com/lunacloud-ai-dev/code-picture">View on GitHub <span aria-hidden="true">↗</span></a>
 </footer>
 
 <dialog id="license-dialog" class="license-dialog" closedby="any" aria-labelledby="license-dialog-title">

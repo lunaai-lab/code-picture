@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <script>try{const s=localStorage.getItem("cp-theme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s}catch{}</script>
 <title>CodePicture — See What a Python Pull Request Changes, as a Diagram</title>
-<meta name="description" content="A picture is worth a thousand lines of code. CodePicture turns a Python pull request into a call-graph diagram: changed, added and deleted functions, their callers and callees. The CLI is available now; a /code-picture command for Claude Code and GitHub Copilot and a GitHub Action are planned.">
+<meta name="description" content="A picture is worth a thousand lines of code. CodePicture turns a Python pull request into a call-graph diagram: changed, added and deleted functions, their callers and callees. The CLI and the /code-picture command for Claude Code and GitHub Copilot are available now; a GitHub Action is planned.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
 @layer reset, tokens, base, layout, components, utilities;
@@ -2107,9 +2107,9 @@
             <small>Diff overlay · repo map · edge labels · zoomable HTML</small>
           </a>
         </li>
-        <li>
+        <li class="cli">
           <a class="map-link" href="#milestone-command">
-            <strong>/code-picture</strong>
+            <strong>/code-picture · shipped</strong>
             <small>Claude Code and Copilot command</small>
           </a>
         </li>
@@ -2134,7 +2134,7 @@
         <li class="soon">Type-aware calls and per-commit views later.</li>
       </ul>
       <div class="blueprint-foot">
-        <span>CLI shipped, the rest planned</span>
+        <span>CLI and /code-picture shipped, the rest planned</span>
         <span>Python first</span>
       </div>
     </figure>
@@ -2166,7 +2166,7 @@
       <li class="tool-card"><h3>Mermaid + zoomable HTML <span class="tag">Shipped</span></h3><p>Mermaid that GitHub renders natively, and an offline HTML page with zoom, fit and node search. <code>clean</code> or hand-drawn <code>sketch</code> style.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Edge labels <span class="tag">Shipped</span></h3><p>Each call edge shows the arguments at the call site and the callee’s signature. Untyped return types are inferred and marked <code>~</code>. Turn them off with <code>--no-edge-labels</code> or the HTML toggle.</p><a class="tool-card-link" href="#cli">CLI preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Install, upgrade, uninstall <span class="tag">Shipped</span></h3><p>One installer for macOS, Linux and Windows that checks <code>SHA256SUMS</code>, keeps a private environment and adds a <code>codepicture</code> command. <code>codepicture help</code> lists every command.</p><a class="tool-card-link" href="#download">Download <span aria-hidden="true">→</span></a></li>
-      <li class="tool-card"><h3><code>/code-picture</code> command <span class="tag">Planned</span></h3><p>In Claude Code or GitHub Copilot, <code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
+      <li class="tool-card"><h3><code>/code-picture</code> command <span class="tag">Shipped</span></h3><p>In Claude Code or GitHub Copilot, <code>/code-picture</code> shows the diagram and a short summary in chat, including uncommitted changes: what changed, which callers it affects, and callers of deleted code.</p><a class="tool-card-link" href="#claude-code">Command preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>GitHub Action <span class="tag">Planned</span></h3><p>One sticky PR comment per pull request with the diagram, an unresolved-call count and a feedback prompt.</p><a class="tool-card-link" href="#action">Action preview <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>Java, C# and Rust <span class="tag">Planned</span></h3><p>The same diagrams for Java, then C#, then Rust, through optional <code>codepicture[java]</code>, <code>[csharp]</code> and <code>[rust]</code> extras built on tree-sitter.</p><a class="tool-card-link" href="#roadmap">Roadmap <span aria-hidden="true">→</span></a></li>
       <li class="tool-card"><h3>SVG, PNG, PDF <span class="tag">Planned</span></h3><p>Rendered files through an optional <code>codepicture[render]</code> extra with Node and mermaid-cli.</p><a class="tool-card-link" href="#outputs">Outputs <span aria-hidden="true">→</span></a></li>
@@ -2239,7 +2239,7 @@
           <p><code>codepicture diff</code> and <code>codepicture map</code>, the working-tree view, Mermaid and zoomable HTML output, <code>clean</code> and <code>sketch</code> styles, edge labels, <code>codepicture help</code>, the installer for macOS, Linux and Windows, and a release on every merge to <code>main</code>.</p>
         </li>
         <li id="milestone-command" class="roadmap-item">
-          <h3><code>/code-picture</code> command <span class="tag">Planned</span></h3>
+          <h3><code>/code-picture</code> command <span class="tag">Shipped</span></h3>
           <p>One thin agent skill for Claude Code and GitHub Copilot that runs the CLI on your working tree, installed with <code>codepicture install-skill</code>.</p>
         </li>
         <li id="milestone-action" class="roadmap-item">
@@ -2275,7 +2275,7 @@
 
     <section id="interfaces" tabindex="-1" class="doc-section deferred-section">
       <h2>Interfaces</h2>
-      <div class="callout-warn"><p><strong>Partly preview.</strong> The CLI works today. The <code>/code-picture</code> command and the GitHub Action describe the agreed design; their flags may change before they ship.</p></div>
+      <div class="callout-warn"><p><strong>Partly preview.</strong> The CLI and the <code>/code-picture</code> command work today. The GitHub Action describes the agreed design; its flags may change before it ships.</p></div>
 
       <h3 id="cli">CLI <span class="tag">Shipped</span></h3>
       <figure class="code-block copyable">
@@ -2301,11 +2301,11 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
         </div>
       </figure>
 
-      <h3 id="claude-code"><code>/code-picture</code> in Claude Code and Copilot <span class="tag">Planned</span></h3>
+      <h3 id="claude-code"><code>/code-picture</code> in Claude Code and Copilot <span class="tag">Shipped</span></h3>
       <figure class="code-block copyable">
         <figcaption id="cap-cc" class="code-head">
           <span>/code-picture</span>
-          <span class="code-meta">Planned</span>
+          <span class="code-meta">Available now</span>
         </figcaption>
         <div class="code-body">
           <span class="copy">
@@ -2321,7 +2321,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
 /code-picture map                    # repo map</code></pre>
         </div>
       </figure>
-      <p>The command only runs <code>codepicture</code>, only when you type it, and writes output to a temp folder, never into the repo. The same skill works in Claude Code, GitHub Copilot CLI and VS Code Copilot Chat.</p>
+      <p>Install it once with <code>codepicture install-skill</code> (both agents, every repo) or <code>codepicture install-skill --scope project</code> (shared with the team in <code>.claude/skills</code>). The command only runs <code>codepicture</code>, only when you type it, and writes output to a temp folder, never into the repo. The same skill works in Claude Code, GitHub Copilot CLI and VS Code Copilot Chat.</p>
 
       <h3 id="action">GitHub Action <span class="tag">Planned</span></h3>
       <ul>

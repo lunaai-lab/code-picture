@@ -107,6 +107,7 @@ def select_diff(dg: DiffGraph, *, max_nodes: int, depth: int, title: str) -> Vie
                 group=symbol.module,
                 status=dg.status.get(sid, ChangeStatus.UNCHANGED),
                 title=f"{symbol.path}:{symbol.start_line}",
+                role=reach[sid].role,
             )
         )
     for module, count in sorted(hidden.items()):

@@ -100,7 +100,8 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   ships inside the release archives; it is not part of the package. Run from an unpacked
   archive it installs the bundled wheel; `--upgrade`/`--version` download the release zip. Private venv per user, launcher runs
   `python -I -m codepicture`. Behaviour and safety rules: `docs/install.md`.
-- README documents some not-yet-built features by milestone, not version (e.g. `install-skill`
-  / `/code-picture` skill is milestone 2, `--format comment` milestone 3, SVG/PNG/PDF
-  milestone 7). ADRs' `v0.x` labels map to milestones in order. Check `cli.py` before assuming
+- README documents some not-yet-built features by milestone, not version (e.g. `--format
+  comment` is milestone 3, SVG/PNG/PDF milestone 7). `/code-picture` (milestone 2) ships as
+  `src/codepicture/assets/skill/code-picture/SKILL.md` + `skill.py`; keep the dogfood copy in
+  `.claude/skills/code-picture/` identical (a test checks it). ADRs' `v0.x` labels map to milestones in order. Check `cli.py` before assuming
   a flag exists.

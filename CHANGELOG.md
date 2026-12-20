@@ -8,6 +8,16 @@ when one exists for that version.
 
 ## Unreleased
 
+- `/code-picture` command for Claude Code, GitHub Copilot CLI and VS Code Copilot Chat: one
+  shared agent skill (ADR 0006) that runs `codepicture diff . --head WORKTREE` and shows the
+  Mermaid diagram, a short impact summary and the HTML path. `codepicture install-skill
+  [--agent claude|copilot|all] [--scope user|project] [--force]` installs it; this repo
+  dogfoods it in `.claude/skills/code-picture/`.
+- Several `--format`s without `--out` now write to a new temp folder (and print the Mermaid
+  on stdout) instead of failing with "needs --out".
+- When files are written, stderr adds an impact summary: changed, added and deleted
+  functions, affected callers, callees, and unchanged callers of deleted code.
+
 - Release assets are now only `codepicture-X.Y.Z.zip`, `codepicture-X.Y.Z.tar.gz` and
   `SHA256SUMS`. Each archive holds the wheel, the sdist, `install.py`/`install.sh`/
   `install.ps1`, `LICENSE`, an inner `SHA256SUMS` and a `README.md` on install, use,

@@ -143,3 +143,19 @@ All of the above is version-dependent and moving fast. Re-check the sources when
 - Copilot users get a confirmation prompt per run unless they opt in.
 - Risk: Copilot's handling of Claude-only frontmatter keys and of text after `/name` is not
   documented. The v0.2 platform check covers it, with the fallback in Decision 1.
+
+## Implementation notes (milestone 2 PR)
+
+- **No temp-folder argument in the skill.** Agents cannot portably create a temp folder with
+  only `codepicture` allowed, so the CLI does it: several `--format`s without `--out` write to
+  a fresh `codepicture-*` temp folder (as `--open` already did) and also print the Mermaid on
+  stdout. The skill runs
+  `codepicture diff . --head WORKTREE --format mermaid --format html <arguments>`.
+- **Impact summary from the CLI.** Whenever files are written, stderr lists changed, added and
+  deleted functions, affected callers, callees, and unchanged callers of deleted code. The
+  skill's summary is built from these lines, so it does not depend on the agent reading the
+  Mermaid correctly.
+- **Upgrades:** `install-skill` cannot tell an older packaged copy from a local edit, so both
+  need `--force`.
+- **Platform check** (Decision 1): not run from the build container, which has no signed-in
+  Claude Code or Copilot. Pending a manual run before release; the fallback stays as written.

@@ -9,12 +9,13 @@ import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 
-from codepicture import __version__, git
+from codepicture import __version__, git, skill
 from codepicture.config import FORMATS, STYLES, Config, ConfigError, load_config
 from codepicture.models import View
 from codepicture.pipeline import analyse_diff, analyse_map
 from codepicture.render.html import render_html
 from codepicture.render.mermaid import render_mermaid
+from codepicture.render.summary import impact_lines
 
 _EXTENSIONS = {"mermaid": "mmd", "html": "html"}
 
@@ -120,7 +121,29 @@ def build_parser() -> argparse.ArgumentParser:
         "Draw modules with their call and import dependencies.",
     )
     _add_common(map_parser)
-    subparsers = {"diff": diff, "map": map_parser}
+    install = _new_parser(
+        commands,
+        "install-skill",
+        "install the /code-picture command for Claude Code and GitHub Copilot",
+        (
+            "Copy the /code-picture agent skill to ~/.claude/skills and ~/.copilot/skills "
+            "(--scope user), or into the repository (--scope project)."
+        ),
+    )
+    install.add_argument(
+        "path", nargs="?", default=".", help="repository folder for --scope project (default: .)"
+    )
+    install.add_argument(
+        "--agent", choices=skill.AGENTS, default="all", help="claude, copilot or all (default)"
+    )
+    install.add_argument(
+        "--scope",
+        choices=skill.SCOPES,
+        default="user",
+        help="user: every repo (default); project: this repo's .claude/skills or .github/skills",
+    )
+    install.add_argument("--force", action="store_true", help="replace an edited skill file")
+    subparsers = {"diff": diff, "map": map_parser, "install-skill": install}
     help_parser = _new_parser(
         commands,
         "help",
@@ -128,7 +151,11 @@ def build_parser() -> argparse.ArgumentParser:
         "Show the overview, or every option of one command.",
     )
     help_parser.add_argument(
-        "topic", nargs="?", choices=(*subparsers, "help"), metavar="COMMAND", help="diff or map"
+        "topic",
+        nargs="?",
+        choices=(*subparsers, "help"),
+        metavar="COMMAND",
+        help="diff, map or install-skill",
     )
     subparsers["help"] = help_parser
     parser.epilog = _usage_epilog(subparsers)
@@ -151,36 +178,59 @@ def _render(view: View, fmt: str, config: Config) -> str:
     return render_mermaid(view, config.style, labels=config.edge_labels)
 
 
-def _summary(view: View) -> str:
+def _report(view: View, written: list[Path]) -> None:
+    print(f"codepicture: wrote {', '.join(str(path) for path in written)}", file=sys.stderr)
+    for line in impact_lines(view):
+        print(f"codepicture: {line}", file=sys.stderr)
     nodes = sum(1 for node in view.nodes if not node.collapsed)
-    return f"{nodes} nodes; " + "; ".join(view.footer_lines())
+    print(f"codepicture: {nodes} nodes; " + "; ".join(view.footer_lines()), file=sys.stderr)
 
 
 def _emit(view: View, config: Config, args: argparse.Namespace) -> int:
     out_dir: Path | None = args.out
     if out_dir is None and not args.open:
         formats = config.formats if config.formats_from_cli else ("mermaid",)
-        if len(formats) > 1:
-            print("codepicture: error: more than one --format needs --out DIR", file=sys.stderr)
-            return 2
-        _write_stdout(_render(view, formats[0], config))
-        return 0
-    formats = config.formats
+        if len(formats) == 1:
+            _write_stdout(_render(view, formats[0], config))
+            return 0
+    else:
+        formats = config.formats
     if args.open and "html" not in formats:
         formats = (*formats, "html")
+    # Without --out, several formats (or --open) go to a fresh temp folder, never into the
+    # repo, and the Mermaid also goes to stdout so callers such as /code-picture need not
+    # read the file (ADR 0003, Decision 2).
+    to_temp = out_dir is None
     if out_dir is None:
         out_dir = Path(tempfile.mkdtemp(prefix="codepicture-"))
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
+    rendered: dict[str, str] = {}
     for fmt in formats:
         target = out_dir / f"{view.kind}.{_EXTENSIONS[fmt]}"
-        target.write_text(_render(view, fmt, config), encoding="utf-8", newline="\n")
+        rendered[fmt] = _render(view, fmt, config)
+        target.write_text(rendered[fmt], encoding="utf-8", newline="\n")
         written.append(target)
-    print(f"codepicture: wrote {', '.join(str(path) for path in written)}", file=sys.stderr)
-    print(f"codepicture: {_summary(view)}", file=sys.stderr)
+    if to_temp and "mermaid" in rendered:
+        _write_stdout(rendered["mermaid"])
+    _report(view, written)
     if args.open:
         html_path = out_dir / f"{view.kind}.html"
         webbrowser.open(html_path.resolve().as_uri())
+    return 0
+
+
+def _install_skill(args: argparse.Namespace) -> int:
+    project_root: Path | None = None
+    if args.scope == "project":
+        project_root = git.open_repo(Path(args.path)).root
+    paths = skill.targets(args.agent, args.scope, home=Path.home(), project_root=project_root)
+    for result in skill.install(paths, force=args.force):
+        verb = {"written": "installed", "replaced": "replaced", "unchanged": "up to date"}
+        print(f"codepicture: {verb[result.state]}: {result.path}")
+    print("codepicture: type /code-picture in Claude Code or GitHub Copilot.")
+    if args.agent != "claude":
+        print("codepicture: in Copilot CLI run /skills reload; in VS Code reload the window.")
     return 0
 
 
@@ -195,6 +245,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         target.print_help()
         return 0
     try:
+        if args.command == "install-skill":
+            return _install_skill(args)
         repo = git.open_repo(Path(args.path))
         config = load_config(repo.project_root).with_overrides(
             formats=args.format,
@@ -208,7 +260,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             view = analyse_diff(repo, config, args.base, args.head)
         else:
             view = analyse_map(repo, config)
-    except ConfigError as exc:
+    except (ConfigError, skill.SkillError) as exc:
         print(f"codepicture: error: {exc}", file=sys.stderr)
         return 2
     except git.GitError as exc:

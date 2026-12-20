@@ -139,10 +139,43 @@ def test_stdout_without_buffer(shop: GitRepo, monkeypatch: pytest.MonkeyPatch) -
     assert "flowchart LR" in fake.getvalue()
 
 
-def test_two_formats_need_out(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+def test_two_formats_without_out_go_to_temp_with_mermaid_on_stdout(
+    shop: GitRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The /code-picture run: files in a temp folder, Mermaid and impact summary printed."""
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda prefix: str(tmp_path / "tmpout"))
     argv = ["diff", str(shop.root), "--base", "main", "--format", "mermaid", "--format", "html"]
-    assert main(argv) == 2
-    assert "needs --out" in capsys.readouterr().err
+    assert main(argv) == 0
+    captured = capsys.readouterr()
+    assert sorted(p.name for p in (tmp_path / "tmpout").iterdir()) == ["diff.html", "diff.mmd"]
+    assert captured.out == (tmp_path / "tmpout" / "diff.mmd").read_text(encoding="utf-8")
+    assert "codepicture: Changed (1): shop.billing.calc_total()" in captured.err
+    assert (
+        "codepicture: Deleted (2): shop.billing.legacy_total(), shop.checkout.old_entry()"
+        in captured.err
+    )
+    assert "codepicture: Affected callers (1): shop.checkout.Service.submit_order()" in captured.err
+    assert (
+        "codepicture: Calls into (2): shop.billing.apply_discount(), shop.tax.tax_rate()"
+        in captured.err
+    )
+    assert str(tmp_path / "tmpout" / "diff.html") in captured.err
+    assert "Unchanged callers of deleted code" not in captured.err
+
+
+def test_temp_output_without_mermaid_prints_nothing(
+    shop: GitRepo,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(webbrowser, "open", lambda url: True)
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda prefix: str(tmp_path / "tmpout"))
+    assert main(["diff", str(shop.root), "--base", "main", "--format", "html", "--open"]) == 0
+    assert capsys.readouterr().out == ""
 
 
 def test_out_dir_uses_config_formats(

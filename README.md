@@ -30,9 +30,10 @@ CodePicture turns a pull request into a diagram that shows which functions it ad
 changes, or deletes, who calls them, and what they call. The goal is to answer
 "what does this change touch?" in seconds instead of minutes of scrolling.
 
-> **Status:** milestone 1 has shipped: the `codepicture` CLI (`diff`, `map`, working-tree view,
-> Mermaid and zoomable HTML, edge labels, `help`), the installer for macOS, Linux and Windows,
-> and automatic releases. Milestones 2 to 7 are planned.
+> **Status:** milestones 1 and 2 have shipped: the `codepicture` CLI (`diff`, `map`,
+> working-tree view, Mermaid and zoomable HTML, edge labels, `help`), the installer for macOS,
+> Linux and Windows, automatic releases, and the `/code-picture` command for Claude Code and
+> GitHub Copilot. Milestones 3 to 7 are planned.
 > Every validated merge to `main` ships a release; milestones below are named by feature,
 > not by version number. Key decisions are recorded in
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
@@ -55,6 +56,7 @@ codepicture diff . --head WORKTREE --open          # your uncommitted work, in t
 codepicture diff . --base main --head HEAD         # Mermaid on stdout
 codepicture diff . --out build/picture             # diff.mmd + diff.html (config formats)
 codepicture map . --format html --out build/map    # module map
+codepicture install-skill                          # adds /code-picture to Claude Code and Copilot
 codepicture help                                   # version, commands and their usage
 ```
 
@@ -65,7 +67,10 @@ works too. The `README.md` in the archive covers install, use, upgrade, uninstal
 issues. Details: [docs/install.md](docs/install.md).
 
 Without `--out`, one format goes to stdout (Mermaid unless `--format` says otherwise).
-`--open` without `--out` writes to a new temp folder. Exit codes: `0` ok, `1` git error,
+Several formats, or `--open`, without `--out` go to a new temp folder, and the Mermaid also
+goes to stdout. Whenever files are written, stderr lists them with an impact summary: what
+changed, added or was deleted, the affected callers, what the changes call, and unchanged
+callers of deleted code. Exit codes: `0` ok, `1` git error,
 `2` usage or config error.
 
 ## Known issues and limitations
@@ -75,8 +80,8 @@ Copied into every release archive's `README.md` and shown on the
 release. Report bugs in [GitHub issues](https://github.com/lunaai-lab/code-picture/issues).
 
 <!-- known-issues:start -->
-- **Python only.** Java, C# and Rust are planned. The `/code-picture` command, the GitHub
-  Action and SVG, PNG and PDF output are not released yet.
+- **Python only.** Java, C# and Rust are planned. The GitHub Action and SVG, PNG and PDF
+  output are not released yet.
 - **Static analysis, so some calls are missing.** Calls through `getattr`, decorators that
   replace functions, monkey-patching and other dynamic dispatch are not drawn. They are
   counted in the "unresolved" footer, so a short caller list is not proof that nothing else
@@ -158,7 +163,7 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 9. **Automatic releases:** every validated merge to `main` ships a GitHub Release
    ([docs/ci.md](docs/ci.md)).
 
-### Milestone 2: `/code-picture` command for Claude Code and GitHub Copilot (planned)
+### Milestone 2: `/code-picture` command for Claude Code and GitHub Copilot (shipped)
 
 - One thin agent skill, `/code-picture [flags]`, that runs the CLI on the working tree,
   shows the Mermaid and a short summary in chat, and writes (or `--open`s) the HTML.
@@ -353,8 +358,10 @@ Install it with `codepicture install-skill`:
 | `codepicture install-skill --scope project` | `<repo>/.claude/skills/`, shared with the team; Copilot reads it too |
 
 It passes its arguments to `codepicture diff . --head WORKTREE`, writes output to a temp
-folder (never into the repo), then shows the Mermaid diagram, a short summary, and the HTML
-path. It only runs `codepicture`, and only when the user types the command. Claude Code runs it
+folder (never into the repo), then shows the Mermaid diagram, a short summary (what changed,
+which callers it affects, and any unchanged code that still calls something deleted), and the
+HTML path. `install-skill` refuses to overwrite a skill file that differs from the installed
+version's copy (for example after an upgrade or a local edit) unless you pass `--force`. It only runs `codepicture`, and only when the user types the command. Claude Code runs it
 without asking; Copilot asks before each run unless you allow it, for example
 `copilot --allow-tool='shell(codepicture:*)'`. See
 [ADR 0003](docs/adr/0003-local-worktree-and-claude-code-command.md) and
@@ -442,7 +449,7 @@ flow gives its merge.
 
 1. **CLI (shipped, v0.1.0 to v0.2.1):** `diff` and `map` CLI, working-tree view, Mermaid and
    zoomable HTML, `clean` and `sketch`, edge labels, `help`, installer, automatic releases.
-2. **`/code-picture` command (planned):** for Claude Code and GitHub Copilot, and `install-skill`.
+2. **`/code-picture` command (shipped):** for Claude Code and GitHub Copilot, and `install-skill`.
 3. **GitHub Action (planned):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
 4. **Pilot review (planned):** after 10 to 20 PRs with the Action, decide based on feedback.
 5. **Java (planned)** through `codepicture[java]`.

@@ -10,7 +10,8 @@ changes, or deletes, who calls them, and what they call. The goal is to answer
 > [docs/adr/0001-v0-scope-and-architecture.md](docs/adr/0001-v0-scope-and-architecture.md),
 > [docs/adr/0002-v0.1-implementation-decisions.md](docs/adr/0002-v0.1-implementation-decisions.md),
 > [docs/adr/0003-local-worktree-and-claude-code-command.md](docs/adr/0003-local-worktree-and-claude-code-command.md) and
-> [docs/adr/0004-edge-labels.md](docs/adr/0004-edge-labels.md),
+> [docs/adr/0004-edge-labels.md](docs/adr/0004-edge-labels.md) and
+> [docs/adr/0006-code-picture-for-claude-and-copilot.md](docs/adr/0006-code-picture-for-claude-and-copilot.md),
 > and the build blueprint lives in
 > [docs/plan/v0.1-implementation-plan.md](docs/plan/v0.1-implementation-plan.md).
 
@@ -45,7 +46,7 @@ PRs are out of scope until the internal pilot succeeds.
 | Reviewer | Understand a PR quickly | PR overlay diagram in a PR comment |
 | Approver / lead | Judge risk before merging | Impacted callers, plus an unresolved-call count |
 | New contributor | Learn the layout | Repo map (byproduct of the same graph) |
-| Developer (with or without an AI agent) | See what they are changing right now, before committing | `/code-picture` in Claude Code, including uncommitted changes |
+| Developer (with or without an AI agent) | See what they are changing right now, before committing | `/code-picture` in Claude Code or GitHub Copilot, including uncommitted changes |
 
 ## Success criteria
 
@@ -74,11 +75,13 @@ Seven releases, each built and reviewed in its own implementation PR
 4. **Outputs:** Mermaid and zoomable, offline HTML (`--open` opens it in the browser).
 5. **Styles:** `clean` and `sketch`.
 
-### v0.2: `/code-picture` Claude Code command
+### v0.2: `/code-picture` command for Claude Code and GitHub Copilot
 
-- A thin Claude Code skill, `/code-picture [flags]`, that runs the CLI on the working tree,
+- One thin agent skill, `/code-picture [flags]`, that runs the CLI on the working tree,
   shows the Mermaid and a short summary in chat, and writes (or `--open`s) the HTML.
-- `codepicture install-skill` installs it.
+- Works in Claude Code, GitHub Copilot CLI and VS Code Copilot Chat from the same `SKILL.md`
+  ([ADR 0006](docs/adr/0006-code-picture-for-claude-and-copilot.md)).
+- `codepicture install-skill` installs it for one or both.
 
 ### v0.3: GitHub Action
 
@@ -221,7 +224,7 @@ codepicture diff PATH --base main --head HEAD   # PR overlay between two refs
 codepicture diff PATH --head WORKTREE           # committed + uncommitted work vs default branch
 codepicture diff PATH --base HEAD --head WORKTREE   # only uncommitted changes
 codepicture map  PATH                           # repo map
-codepicture install-skill [--scope user|project]    # install the /code-picture Claude Code skill
+codepicture install-skill [--agent claude|copilot|all] [--scope user|project]  # install /code-picture
 codepicture help [COMMAND]                      # version, commands, usage; or one command's options
 codepicture --version
 
@@ -245,7 +248,7 @@ branches come first because a local `main` is often behind. `--format comment` i
 short description, and each command's usage. `codepicture help diff` (same as `diff -h`) lists
 every option of one command.
 
-### Claude Code command
+### `/code-picture` command (Claude Code and GitHub Copilot)
 
 ```text
 /code-picture                       # working tree vs default branch
@@ -254,11 +257,26 @@ every option of one command.
 /code-picture map                   # repo map
 ```
 
-A Claude Code [skill](https://code.claude.com/docs/en/skills) installed with
-`codepicture install-skill`. It passes its arguments to `codepicture diff . --head WORKTREE`,
-writes output to a temp folder (never into the repo), then shows the Mermaid diagram, a short
-summary, and the HTML path. It only runs `codepicture`, and only when the user types the
-command. See [ADR 0003](docs/adr/0003-local-worktree-and-claude-code-command.md).
+One [agent skill](https://agentskills.io/specification) that works in
+[Claude Code](https://code.claude.com/docs/en/skills),
+[GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)
+and [VS Code Copilot Chat](https://code.visualstudio.com/docs/agent-customization/agent-skills).
+Install it with `codepicture install-skill`:
+
+| Command | Installs to |
+|---------|-------------|
+| `codepicture install-skill` | `~/.claude/skills/` and `~/.copilot/skills/` (every repo) |
+| `codepicture install-skill --agent claude` | `~/.claude/skills/` |
+| `codepicture install-skill --agent copilot` | `~/.copilot/skills/` |
+| `codepicture install-skill --scope project` | `<repo>/.claude/skills/`, shared with the team; Copilot reads it too |
+
+It passes its arguments to `codepicture diff . --head WORKTREE`, writes output to a temp
+folder (never into the repo), then shows the Mermaid diagram, a short summary, and the HTML
+path. It only runs `codepicture`, and only when the user types the command. Claude Code runs it
+without asking; Copilot asks before each run unless you allow it, for example
+`copilot --allow-tool='shell(codepicture:*)'`. See
+[ADR 0003](docs/adr/0003-local-worktree-and-claude-code-command.md) and
+[ADR 0006](docs/adr/0006-code-picture-for-claude-and-copilot.md).
 
 ### Configuration
 
@@ -339,7 +357,8 @@ exclude_defaults = true         # from v0.4; built-in excludes such as target/, 
 
 1. **v0.1 (PR 1):** `diff` and `map` CLI, working-tree view, Mermaid and zoomable HTML,
    `clean` and `sketch`.
-2. **v0.2 (PR 2):** `/code-picture` Claude Code command and `install-skill`.
+2. **v0.2 (PR 2):** `/code-picture` command for Claude Code and GitHub Copilot, and
+   `install-skill`.
 3. **v0.3 (PR 3):** `--format comment` and the sticky-comment Action; pilot on Prompt-suite.
 4. **Pilot review:** after 10 to 20 PRs with the Action, decide based on feedback.
 5. **v0.4 (PR 4):** Java through `codepicture[java]`.

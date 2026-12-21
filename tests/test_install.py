@@ -101,10 +101,20 @@ class FakeRunner:
         self.version = ""
         self.calls: list[list[str]] = []
         self.extras: list[str] = []
+        self.actions: list[list[str]] = []
 
     def __call__(self, cmd: Sequence[str]) -> subprocess.CompletedProcess[str]:
         cmd = list(cmd)
         self.calls.append(cmd)
+        if "install-action" in cmd:
+            rest = cmd[cmd.index("install-action") + 1 :]
+            if rest == ["--help"]:
+                code = 2 if self.fail_step == "old release" else 0
+                return subprocess.CompletedProcess(cmd, code, "", "")
+            self.actions.append(rest)
+            if self.fail_step == "action":
+                return subprocess.CompletedProcess(cmd, 2, "", "workflow was edited")
+            return subprocess.CompletedProcess(cmd, 0, "codepicture: added workflow\n", "")
         if cmd[1:3] == ["-m", "venv"]:
             if self.fail_step == "venv":
                 return subprocess.CompletedProcess(cmd, 1, "", "ensurepip is not available")
@@ -139,6 +149,7 @@ def fake_main(
     fetch: install.Fetch | None = None,
     path_env: str = "",
     script_dir: Path | None = None,
+    ask: install.Ask | None = None,
 ) -> int:
     def no_fetch(url: str) -> bytes:
         raise AssertionError(f"unexpected download {url}")
@@ -151,6 +162,7 @@ def fake_main(
         user_path=user_path or FakeUserPath(),
         windows=windows,
         script_dir=script_dir or tmp_path / "no-bundle",
+        ask=ask or (lambda _question: ""),
     )
 
 
@@ -598,6 +610,8 @@ def test_uninstall_keeps_unrelated_files_in_home(tmp_path: Path) -> None:
         ["--version", "1.0.0/../x"],
         ["--checksums", "x"],
         ["--uninstall", "--force"],
+        ["--uninstall", "--github-action", "."],
+        ["--github-action", ""],
         ["--wheel", "nope.whl"],
     ],
 )
@@ -616,6 +630,129 @@ def test_quiet(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     wheel = make_wheel(tmp_path, "1.0.0")
     assert fake_main(tmp_path, ["--wheel", str(wheel), "--quiet"]) == 0
     assert capsys.readouterr().out == ""
+
+
+# ---- GitHub Action question and flags -----------------------------------------------------------
+
+
+class Answers:
+    """Replies to the installer's questions in order; EOF when they run out."""
+
+    def __init__(self, *replies: str) -> None:
+        self.replies = list(replies)
+        self.questions: list[str] = []
+
+    def __call__(self, question: str) -> str:
+        self.questions.append(question)
+        if not self.replies:
+            raise EOFError
+        return self.replies.pop(0)
+
+
+def install_with(
+    tmp_path: Path, *argv: str, ask: install.Ask | None = None, fail_step: str | None = None
+) -> tuple[int, list[list[str]]]:
+    wheel = make_wheel(tmp_path, "1.0.0")
+    runner = FakeRunner(False, fail_step)
+    code = fake_main(tmp_path, ["--wheel", str(wheel), *argv], runner=runner, ask=ask)
+    return code, runner.actions
+
+
+def test_yes_adds_the_action_to_the_named_repo(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    target = tmp_path / "my repo"
+    ask = Answers("Y", f' "{target}" ')
+    code, actions = install_with(tmp_path, ask=ask)
+    assert code == 0
+    assert actions == [[str(target.resolve()), "--ref", "v1.0.0"]]
+    assert "GitHub Action" in ask.questions[0] and "[y/N]" in ask.questions[0]
+    assert "added workflow" in capsys.readouterr().out
+
+
+def test_yes_offers_the_current_repo_as_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    top = tmp_path / "work"
+    (top / ".git").mkdir(parents=True)
+    (top / "src").mkdir()
+    monkeypatch.chdir(top / "src")
+    ask = Answers("yes", "")
+    code, actions = install_with(tmp_path, ask=ask)
+    assert (code, actions) == (0, [[str(top.resolve()), "--ref", "v1.0.0"]])
+    assert f"[{top.resolve()}]" in ask.questions[1]
+
+
+@pytest.mark.parametrize("replies", [("",), ("n",), (), ("y", ""), ("y",)])
+def test_no_answer_adds_nothing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    replies: tuple[str, ...],
+) -> None:
+    monkeypatch.setattr(install, "enclosing_repo", lambda _folder: None)
+    assert install_with(tmp_path, ask=Answers(*replies)) == (0, [])
+    assert "Later: codepicture install-action" in capsys.readouterr().out
+
+
+def test_flag_adds_without_asking(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    ask = Answers()
+    want = [[str((tmp_path / "repo").resolve()), "--ref", "v1.0.0"]]
+    assert install_with(tmp_path, "--github-action", "repo", ask=ask) == (0, want)
+    # Same version again: nothing to install, the Action is still added.
+    assert install_with(tmp_path, "--github-action", "repo", ask=ask) == (0, want)
+    assert ask.questions == []
+
+
+@pytest.mark.parametrize("flag", ["--no-github-action", "--quiet", "--upgrade"])
+def test_flags_that_never_ask(tmp_path: Path, flag: str) -> None:
+    ask = Answers("y", "repo")
+    assert install_with(tmp_path, "--no-github-action")[0] == 0
+    assert install_with(tmp_path, "--force", flag, ask=ask) == (0, [])
+    assert ask.questions == []
+
+
+def test_release_without_install_action(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    ask = Answers("y", "repo")
+    assert install_with(tmp_path, ask=ask, fail_step="old release") == (0, [])
+    assert ask.questions == []
+    assert install_with(tmp_path, "--github-action", ".", fail_step="old release") == (1, [])
+    assert "use a newer release" in capsys.readouterr().err
+
+
+def test_action_failure_keeps_the_install(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, _ = install_with(tmp_path, "--github-action", ".", fail_step="action")
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "is installed, but the GitHub Action was not added" in err
+    assert "workflow was edited" in err
+    assert (tmp_path / "home" / "install.json").is_file()
+
+
+class Stream:
+    def __init__(self, tty: bool) -> None:
+        self.tty = tty
+
+    def isatty(self) -> bool:
+        return self.tty
+
+
+def test_terminal_ask_only_for_a_person(monkeypatch: pytest.MonkeyPatch) -> None:
+    def check(stdin: Stream | None, stdout: Stream, env: dict[str, str]) -> bool:
+        with monkeypatch.context() as m:
+            m.setattr(sys, "stdin", stdin)
+            m.setattr(sys, "stdout", stdout)
+            return install.terminal_ask(env) is not None
+
+    tty, pipe = Stream(True), Stream(False)
+    assert check(tty, tty, {})
+    assert not check(tty, tty, {"CI": "true"})
+    assert not check(pipe, tty, {})
+    assert not check(tty, pipe, {})
+    assert not check(None, tty, {})
 
 
 # ---- real venv: install, run the launcher, upgrade, uninstall -----------------------------------

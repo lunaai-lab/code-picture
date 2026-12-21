@@ -2307,7 +2307,7 @@ codepicture diff . --head WORKTREE --format html --style sketch --open</code></p
 
       <h3 id="action">GitHub Action</h3>
       <ul>
-        <li>Copy <code>examples/workflows/codepicture.yml</code> from the repository to <code>.github/workflows/</code> and pin a release.</li>
+        <li>Say yes when the installer asks, or run <code>codepicture install-action</code> in your repository. It writes <code>.github/workflows/codepicture.yml</code>, pinned to your release; commit and push it to turn the Action on.</li>
         <li>Runs on <code>pull_request</code> for changes to <code>**.py</code>. The job that reads the PR has <code>contents: read</code> only; a second job with <code>pull-requests: write</code> posts the comment and runs no PR code. Never <code>pull_request_target</code>.</li>
         <li>Posts one sticky comment, updated on each push, with the diagram, the head SHA it was built from, an unresolved-call footer and a 👍 / 👎 feedback prompt.</li>
         <li>Uploads the HTML (and, once rendered files ship, SVG, PNG, PDF) as a workflow artifact to download.</li>

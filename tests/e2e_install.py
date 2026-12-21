@@ -9,7 +9,8 @@ DIST_DIR holds the freshly built wheel. The script then, in a throwaway home fol
      and draws a map of this repository with it,
   3. checks that --upgrade is a no-op on the same version and --upgrade --force reinstalls,
   4. builds a release archive (make_bundle.py), unpacks it and installs from its folder with
-     no arguments: the bundled wheel, checked against the bundled SHA256SUMS, no download,
+     no wheel named: the bundled wheel, checked against the bundled SHA256SUMS, no download,
+     --github-action writes the workflow into a git repository; uninstall leaves it there,
   5. with --network: installs the latest GitHub Release into a second home, and installs the
      unpacked archive with --extras all (hash-checked tree-sitter wheels from PyPI), draws
      the Java, C# and Rust fixtures with it, and checks that --upgrade --force keeps them,
@@ -138,8 +139,10 @@ def main() -> int:
             zf.extractall(tmp / "unpacked")
         bundle = tmp / "unpacked" / f"codepicture-{version}"
         bundled = ["--home", str(tmp / "bhome"), "--bin-dir", str(tmp / "bbin"), "--no-modify-path"]
-        proc = run(wrapper(*bundled, folder=bundle))
-        check(proc.returncode == 0, "install from the unpacked archive, no arguments")
+        target = tmp / "my repo"
+        run(["git", "init", "--quiet", str(target)])
+        proc = run(wrapper(*bundled, "--github-action", str(target), folder=bundle))
+        check(proc.returncode == 0, "install from the unpacked archive, no wheel named")
         check(
             f"Installing codepicture {version}" in proc.stdout
             and "checksum not verified" not in proc.stdout,
@@ -147,8 +150,15 @@ def main() -> int:
         )
         proc = run([str(tmp / "bbin" / launcher.name), "--version"])
         check(proc.stdout.strip() == f"codepicture {version}", "bundle launcher runs")
+        workflow = target / ".github" / "workflows" / "codepicture.yml"
+        check(
+            workflow.is_file()
+            and f'CODEPICTURE_REF: "v{version}"' in workflow.read_text(encoding="utf-8"),
+            "--github-action wrote the workflow, pinned to this version",
+        )
         proc = run(wrapper("--uninstall", *bundled, folder=bundle))
         check(proc.returncode == 0 and not (tmp / "bhome").exists(), "bundle install uninstalled")
+        check(workflow.is_file(), "uninstall leaves the repository's workflow alone")
 
         if network:
             net = ["--home", str(tmp / "net"), "--bin-dir", str(tmp / "netbin"), "--no-modify-path"]

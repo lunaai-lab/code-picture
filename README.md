@@ -58,13 +58,16 @@ codepicture diff . --base main --head HEAD         # Mermaid on stdout
 codepicture diff . --out build/picture             # diff.mmd + diff.html (config formats)
 codepicture map . --format html --out build/map    # module map
 codepicture install-skill                          # adds /code-picture to Claude, Copilot, Gemini, Antigravity
+codepicture install-action                         # adds the pull request GitHub Action to this repo
 codepicture help                                   # version, commands and their usage
 ```
 
 `install.py` puts a `codepicture` launcher on your PATH (macOS, Linux, Windows) and also
 takes `--upgrade` (downloads the latest release) and `--uninstall`. For Java, C# or Rust add
 `--extras java,csharp,rust` (or `all`): the tree-sitter parsers come from PyPI, pinned and
-hash-checked, and `--upgrade` keeps them. The archive also holds the
+hash-checked, and `--upgrade` keeps them. At the end it asks whether to add the
+[GitHub Action](#github-action) to one of your repositories; the default is no, and
+`--github-action DIR` or `--no-github-action` answers in advance. The archive also holds the
 wheel, so `pip install codepicture-X.Y.Z-py3-none-any.whl` into an environment of your own
 works too. The `README.md` in the archive covers install, use, upgrade, uninstall and known
 issues. Details: [docs/install.md](docs/install.md).
@@ -198,6 +201,7 @@ these milestones in order: v0.1 = 1, v0.2 = 2, v0.3 = 3, v0.4 to v0.6 = 4 to 6, 
 
 - `--format comment` (sticky PR comment Markdown, always `clean`) plus `--artifact-url`.
 - Example workflow that posts one sticky comment per PR and uploads the HTML artifact.
+- `codepicture install-action`, also offered by the installer, adds it to a repository.
 - Starts the pilot on Prompt-suite (copy the example workflow there once released).
 - Also in this timeframe: a refactor PR that puts Python behind a language-neutral
   `LanguageParser` interface, with no output change.
@@ -420,6 +424,7 @@ codepicture diff PATH --head WORKTREE           # committed + uncommitted work v
 codepicture diff PATH --base HEAD --head WORKTREE   # only uncommitted changes
 codepicture map  PATH                           # repo map
 codepicture install-skill [--agent claude|copilot|gemini|antigravity|all] [--scope user|project]  # install /code-picture
+codepicture install-action [PATH] [--ref REF] [--force]  # add the GitHub Action workflow to a repo
 codepicture help [COMMAND]                      # version, commands, usage; or one command's options
 codepicture --version
 
@@ -512,9 +517,13 @@ exclude_defaults = true         # built-in excludes per language, such as **/tar
 
 ### GitHub Action
 
-Copy [examples/workflows/codepicture.yml](examples/workflows/codepicture.yml) to
-`.github/workflows/codepicture.yml` in your repo and set `CODEPICTURE_REF` to a release tag
-(or its commit SHA). This repo runs the same workflow on its own PRs
+Run `codepicture install-action` in your repo, or say yes when the installer asks. It writes
+`.github/workflows/codepicture.yml`, pinned to the release you have installed
+(`--ref` pins another tag or a commit SHA); commit and push the file to turn the Action on.
+Run it again after an upgrade to move the pin. A workflow you edited, or pinned to a commit
+SHA, is only replaced with `--force`. By hand: copy
+[examples/workflows/codepicture.yml](examples/workflows/codepicture.yml) there and set
+`CODEPICTURE_REF`. This repo runs the same workflow on its own PRs
 ([.github/workflows/codepicture.yml](.github/workflows/codepicture.yml)), installed from the PR.
 
 - **Two jobs:** `picture` checks out the PR with a read-only token, runs

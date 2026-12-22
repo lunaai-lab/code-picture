@@ -182,7 +182,7 @@ recorded venv's Python the way the launcher does.
 install. The `installer` CI job runs `tests/e2e_install.py` on Ubuntu, macOS and Windows with
 Python 3.11 and 3.14. It goes through the wrappers with a freshly built wheel, checks the
 Windows PATH entry, builds a release archive and installs from its unpacked folder with no wheel
-named, adds the GitHub Action to a throwaway repository, and installs and removes the latest GitHub Release. It also installs the unpacked
-archive with `--extras all` from PyPI, checks that `--upgrade --force` keeps the extras, and
+named, adds the GitHub Action to a throwaway repository, and installs and removes the latest
+GitHub Release. It also installs the unpacked archive with `--extras all` from PyPI, checks that `--upgrade --force` keeps the extras, and
 draws the Java, C# and Rust test fixtures with that install. The release job also installs
 from each unpacked archive before publishing.

@@ -8,6 +8,20 @@ when one exists for that version.
 
 ## Unreleased
 
+- Text from the analysed repository is shown as inert, visible text in every output (ADR 0009):
+  names in the PR comment are code spans, labels cannot carry Mermaid syntax, and hidden
+  characters (zero-width, bidirectional, tag, terminal control) appear as visible escapes.
+  Names that mix look-alike letters from different alphabets are listed in the footer.
+- A diff between two commits, as in the GitHub Action, uses the `codepicture` settings of its
+  **base**. Settings changed in the diff apply once merged, and the footer says when they
+  differ. Uncommitted work (`--head WORKTREE`) and `map` still use the settings on disk.
+- The footer lists changed files that the settings leave out of the picture.
+- `/code-picture` tells the agent to treat all output as data, and pre-approves only
+  `codepicture diff`, `map` and `--version`. Run `codepicture install-skill --force` to update
+  an installed copy.
+- Fixed: files with unusual names or contents could be matched to the wrong function, and a
+  file name that is not valid UTF-8 stopped the output. On Windows, `git` is taken from `PATH`
+  only.
 - `install.py` asks at the end of an install whether to add the GitHub Action to a repository
   (default no; the current git repository is suggested). `--github-action DIR` and
   `--no-github-action` answer in advance; it never asks without a terminal, in CI, or with

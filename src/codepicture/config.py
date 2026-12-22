@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import re
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from codepicture.languages import NAMES as LANGUAGE_NAMES
+from codepicture.textsafe import clean_name
 
 FORMATS = ("mermaid", "html", "comment")
 STYLES = ("clean", "sketch")
+PYPROJECT = "pyproject.toml"
+STANDALONE = ".codepicture.toml"
 
 
 class ConfigError(ValueError):
@@ -87,35 +91,46 @@ def _validate(config: Config) -> None:
             raise ConfigError(f"unknown language {name!r}; choose from {choices}")
 
 
-def _read_toml(path: Path) -> dict[str, Any]:
+def _parse_toml(name: str, data: bytes) -> dict[str, Any]:
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        return tomllib.loads(data.decode("utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
-        raise ConfigError(f"cannot read {path}: {exc}") from exc
+        raise ConfigError(f"cannot read {name}: {exc}") from exc
 
 
-def load_config(project_root: Path) -> Config:
+def read_config(read: Callable[[str], bytes | None]) -> Config:
     """`[tool.codepicture]` from pyproject.toml, or `.codepicture.toml`; defaults if neither.
 
-    Settings in both files are an error, so the two can never disagree (ADR 0005).
+    `read` returns a file of the project root, or None if it is missing. Settings in both
+    files are an error, so the two can never disagree (ADR 0005).
     """
     section: Any = None
-    pyproject = project_root / "pyproject.toml"
-    if pyproject.is_file():
-        tool = _read_toml(pyproject).get("tool", {})
+    pyproject = read(PYPROJECT)
+    if pyproject is not None:
+        tool = _parse_toml(PYPROJECT, pyproject).get("tool", {})
         section = tool.get("codepicture") if isinstance(tool, dict) else None
-    standalone = project_root / ".codepicture.toml"
-    if standalone.is_file():
+    standalone = read(STANDALONE)
+    if standalone is not None:
         if section is not None:
             raise ConfigError(
                 "settings in both pyproject.toml [tool.codepicture] and .codepicture.toml; keep one"
             )
-        section = _read_toml(standalone)
+        section = _parse_toml(STANDALONE, standalone)
     if section is None:
         return Config()
     if not isinstance(section, dict):
         raise ConfigError("[tool.codepicture] must be a table")
     return config_from_mapping(section)
+
+
+def load_config(project_root: Path) -> Config:
+    """The settings on disk."""
+
+    def read(name: str) -> bytes | None:
+        path = project_root / name
+        return path.read_bytes() if path.is_file() else None
+
+    return read_config(read)
 
 
 def config_from_mapping(section: dict[str, Any]) -> Config:
@@ -136,7 +151,8 @@ def config_from_mapping(section: dict[str, Any]) -> Config:
     }
     unknown = sorted(set(section) - known)
     if unknown:
-        raise ConfigError(f"unknown [tool.codepicture] key(s): {', '.join(unknown)}")
+        names = ", ".join(clean_name(key) for key in unknown[:5])
+        raise ConfigError(f"unknown [tool.codepicture] key(s): {names}")
     values: dict[str, Any] = {}
     for key in ("formats", "exclude", "denylist_extra", "src_roots", "languages"):
         if key in section:

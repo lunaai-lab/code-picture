@@ -63,6 +63,9 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
   plus an overflow table. `select_map` does the repo map.
 - `render/mermaid.py`, `render/html.py`: render a `View`. HTML inlines the vendored
   `assets/mermaid.min.js`.
+- `textsafe.py`: every renderer, footer and error message passes repository text through it
+  (ADR 0009). `View.notes` holds our own words only. A committed diff reads settings from its
+  base commit (`_committed_config` in `cli.py`), not from disk.
 - `models.py`: shared dataclasses/enums (`Symbol`, `Graph`, `View`, …). `config.py`: reads
   `[tool.codepicture]` from the **analysed** repo's `pyproject.toml`; CLI flags override it.
 - **Hard constraints** enforced by CI (`.github/scripts/redflag_scan.py`, scope `src/` and

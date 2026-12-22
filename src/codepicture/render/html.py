@@ -17,6 +17,7 @@ from codepicture import __version__
 from codepicture.external import CATEGORIES
 from codepicture.models import View
 from codepicture.render.mermaid import CLASS_DEFS, render_mermaid
+from codepicture.textsafe import clean
 
 MERMAID_VERSION = "12.4.1"
 MERMAID_SHA256 = "9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820"
@@ -78,13 +79,18 @@ def _legend(view: View) -> str:
     return "".join(f"<li>{item}</li>" for item in items)
 
 
+def _text(value: str) -> str:
+    """Repository text for the page: visible characters only, HTML-escaped."""
+    return escape(clean(value))
+
+
 def _external_table(view: View) -> str:
     if not view.external:
         return ""
     rows = "".join(
-        f"<tr><td>{CATEGORIES[row.category].icon} {escape(CATEGORIES[row.category].title)}</td>"
-        f"<td><code>{escape(row.node)}</code></td><td><code>{escape(row.detail)}</code></td>"
-        f"<td><code>{escape(row.call)}</code></td><td><code>{escape(row.where)}</code></td></tr>"
+        f"<tr><td>{CATEGORIES[row.category].icon} {_text(CATEGORIES[row.category].title)}</td>"
+        f"<td><code>{_text(row.node)}</code></td><td><code>{_text(row.detail)}</code></td>"
+        f"<td><code>{_text(row.call)}</code></td><td><code>{_text(row.where)}</code></td></tr>"
         for row in view.external
     )
     return (
@@ -99,8 +105,8 @@ def _overflow_table(view: View) -> str:
         return ""
     group_header = "Module" if view.kind == "diff" else "Collapsed into"
     rows = "".join(
-        f"<tr><td><code>{escape(row.label)}</code></td><td>{escape(row.group)}</td>"
-        f"<td>{escape(row.status.value)}</td><td>{escape(row.role)}</td></tr>"
+        f"<tr><td><code>{_text(row.label)}</code></td><td>{_text(row.group)}</td>"
+        f"<td>{_text(row.status.value)}</td><td>{_text(row.role)}</td></tr>"
         for row in view.overflow
     )
     return (
@@ -115,8 +121,8 @@ def _unresolved_table(view: View) -> str:
     if not examples:
         return ""
     rows = "".join(
-        f"<tr><td><code>{escape(item.path)}:{item.call.line}</code></td>"
-        f"<td><code>{escape(item.call.text)}()</code></td><td>{escape(item.reason)}</td></tr>"
+        f"<tr><td><code>{_text(item.path)}:{item.call.line}</code></td>"
+        f"<td><code>{_text(item.call.text)}()</code></td><td>{_text(item.reason)}</td></tr>"
         for item in examples
     )
     return (
@@ -136,7 +142,7 @@ def render_html(view: View, style: str = "clean", *, labels: bool = True) -> str
         "labels": labels,
         "style": style,
     }
-    footer = "".join(f"<li>{escape(line)}</li>" for line in view.footer_lines())
+    footer = "".join(f"<li>{_text(line)}</li>" for line in view.footer_lines())
     swatches = "\n".join(
         [f".swatch.{name} {{ {_swatch_css(css)} }}" for name, css in CLASS_DEFS.items()]
         + [
@@ -146,7 +152,7 @@ def render_html(view: View, style: str = "clean", *, labels: bool = True) -> str
     )
     values = {
         "CSP": CSP,
-        "TITLE": escape(view.title),
+        "TITLE": _text(view.title),
         "KIND": escape(view.kind),
         "SWATCHES": swatches,
         "LEGEND": _legend(view),

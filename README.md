@@ -130,6 +130,10 @@ release. Report bugs in [GitHub issues](https://github.com/lunacloud-ai-dev/code
   `~/.local/bin` to `PATH` if the installer says so. On Windows, open a new terminal after
   installing so the new `PATH` applies, and note that the `.cmd` launcher expands `%VAR%` in
   arguments.
+- **Readable text is shown as written.** Hidden characters and formatting from the analysed code
+  are made visible or inert, but a name or argument can still contain ordinary words addressed
+  to a reviewer or an AI agent. `/code-picture` tells the agent to ignore them; other agents
+  that read a picture or PR comment need the same rule.
 <!-- known-issues:end -->
 
 ## Problem
@@ -497,6 +501,12 @@ a policy engine rule. See
 `[tool.codepicture]` in `pyproject.toml`, or a root `.codepicture.toml` with the
 same keys and no `tool.` prefix, for repos without a `pyproject.toml`. Having settings in
 both is a config error. CLI flags override either.
+
+A diff between two commits (the default `--head HEAD`, and the GitHub Action) reads the settings
+from its **base** commit, so a change cannot alter how it is itself shown; the footer says when
+the head's settings differ. `--head WORKTREE` and `map` read them from disk. The footer also
+lists changed files that the settings leave out. See
+[ADR 0009](docs/adr/0009-untrusted-repository-text.md).
 
 ```toml
 [tool.codepicture]

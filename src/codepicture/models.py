@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
+
+from codepicture.textsafe import clean_name, mixes_alphabets
 
 
 class SymbolKind(StrEnum):
@@ -258,16 +261,29 @@ class View:
     skipped: list[str] = field(default_factory=list)
     empty_message: str = ""
     external: list[ExternalRow] = field(default_factory=list)
-    notes: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # our own words, never repository text
+    left_out: list[str] = field(default_factory=list)  # changed files the settings exclude
 
-    def footer_lines(self) -> list[str]:
+    def footer_lines(self, quote: Callable[[str], str] = clean_name) -> list[str]:
+        """Counts and warnings. `quote` makes repository text safe for the output format."""
         lines = [self.unresolved_label or self.unresolved.describe()]
         if self.skipped:
             count = len(self.skipped)
-            names = ", ".join(self.skipped[:5])
-            more = f", and {count - 5} more" if count > 5 else ""
             noun = "file" if count == 1 else "files"
-            lines.append(f"{count} {noun} skipped (could not parse): {names}{more}")
+            lines.append(f"{count} {noun} skipped (could not parse): {_some(self.skipped, quote)}")
+        if self.left_out:
+            count = len(self.left_out)
+            noun = "file" if count == 1 else "files"
+            lines.append(
+                f"{count} changed {noun} left out by the settings: {_some(self.left_out, quote)}"
+            )
+        mixed = sorted(name for name in self._names() if mixes_alphabets(name))
+        if mixed:
+            noun = "name mixes" if len(mixed) == 1 else "names mix"
+            lines.append(
+                f"{len(mixed)} {noun} look-alike letters from different alphabets: "
+                f"{_some(mixed, quote)}"
+            )
         if self.overflow:
             lines.append(f"{len(self.overflow)} nodes collapsed past the node cap")
         if self.external:
@@ -278,3 +294,12 @@ class View:
             noun = "interaction" if len(self.external) == 1 else "interactions"
             lines.append(f"{len(self.external)} external {noun}: {parts}")
         return lines + self.notes
+
+    def _names(self) -> set[str]:
+        drawn = {node.id for node in self.nodes if not node.collapsed}
+        return drawn | {row.id or row.label for row in self.overflow}
+
+
+def _some(names: list[str], quote: Callable[[str], str]) -> str:
+    more = f", and {len(names) - 5} more" if len(names) > 5 else ""
+    return ", ".join(quote(name) for name in names[:5]) + more

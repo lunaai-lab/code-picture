@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from codepicture.external import CATEGORIES
 from codepicture.models import ChangeStatus, EdgeKind, View, ViewEdge, ViewNode
+from codepicture.textsafe import clean, clean_name
 
 CLASS_DEFS = {
     "added": "fill:#d9f7be,stroke:#389e0d,color:#135200",
@@ -20,19 +21,32 @@ _ARROWS = {
 }
 
 
+_ENTITIES = str.maketrans(
+    {
+        "#": "#35;",
+        '"': "#quot;",
+        "<": "#lt;",
+        ">": "#gt;",
+        "&": "#amp;",
+        "%": "#37;",
+        "`": "#96;",
+        "\\": "#92;",
+    }
+)
+
+
 def escape_label(text: str) -> str:
-    """Make text safe inside a quoted Mermaid label."""
-    return (
-        text.replace("#", "#35;")
-        .replace('"', "#quot;")
-        .replace("<", "#lt;")
-        .replace(">", "#gt;")
-        .replace("\n", " ")
-    )
+    """Make text safe inside a quoted Mermaid label: it is only ever shown as text.
+
+    Mermaid gives meaning to directives, Markdown strings, `\\n`, formulas and entities even
+    inside quotes, so the characters that start them are written as entity codes.
+    """
+    return clean(text).translate(_ENTITIES).replace("$$", "#36;#36;")
 
 
 def _comment(text: str) -> str:
-    return "%% " + text.replace("\n", " ")
+    # A directive works inside a comment too, so `%%` never comes from the text.
+    return "%% " + clean(text).replace("%%", "% %")
 
 
 LABEL_WIDTH = 40
@@ -40,6 +54,7 @@ _LABELLED = {EdgeKind.SOLID: ("-->", ""), EdgeKind.LIKELY: ("-.->", "likely")}
 
 
 def _clip(text: str) -> str:
+    text = clean(text)
     return text if len(text) <= LABEL_WIDTH else text[: LABEL_WIDTH - 3] + "..."
 
 
@@ -109,7 +124,7 @@ def render_mermaid(
     ids = {node.id: f"n{index}" for index, node in enumerate(view.nodes)}
     groups: dict[str, list[str]] = {}
     for node in view.nodes:
-        label = escape_label(node_text(node))
+        label = escape_label(clean_name(node_text(node)))
         if node.collapsed:
             shape = f'(["{label}"]):::collapsed'
         elif node.status is ChangeStatus.UNCHANGED:
@@ -119,7 +134,7 @@ def render_mermaid(
         groups.setdefault(node.group, []).append(f"{ids[node.id]}{shape}")
     for index, (group, members) in enumerate(sorted(groups.items())):
         if group:
-            lines.append(f'  subgraph g{index}["{escape_label(group)}"]')
+            lines.append(f'  subgraph g{index}["{escape_label(clean_name(group))}"]')
             lines += [f"    {member}" for member in members]
             lines.append("  end")
         else:

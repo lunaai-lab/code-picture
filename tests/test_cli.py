@@ -254,17 +254,18 @@ def test_config_from_pyproject(shop: GitRepo, capsys: pytest.CaptureFixture[str]
         base = "main"
         """,
     )
-    assert main(["diff", str(shop.root)]) == 0
+    argv = ["diff", str(shop.root), "--head", "WORKTREE"]
+    assert main(argv) == 0
     out = capsys.readouterr().out
     assert out.startswith("---\nconfig:\n  look: handDrawn\n---\n")
     assert "nodes collapsed past the node cap" in out
-    assert main(["diff", str(shop.root), "--style", "clean", "--max-nodes", "40"]) == 0
+    assert main([*argv, "--style", "clean", "--max-nodes", "40"]) == 0
     assert capsys.readouterr().out.startswith("%% codepicture diff")
 
 
 def test_config_error_exits_2(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
     shop.write("pyproject.toml", "[tool.codepicture]\nmax_nodes = 'many'\n")
-    assert main(["diff", str(shop.root), "--base", "main"]) == 2
+    assert main(["diff", str(shop.root), "--base", "main", "--head", "WORKTREE"]) == 2
     assert "max_nodes must be an integer" in capsys.readouterr().err
 
 
@@ -286,3 +287,33 @@ def test_map_without_commits(repo: GitRepo, capsys: pytest.CaptureFixture[str]) 
     repo.write("a.py", "def f():\n    return 1\n")
     assert main(["map", str(repo.root)]) == 0
     assert "no commits yet" in capsys.readouterr().out
+
+
+def test_committed_diff_uses_the_settings_of_its_base(
+    shop: GitRepo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    argv = ["diff", str(shop.root), "--base", "main", "--format", "comment"]
+    assert main(argv) == 0
+    before = capsys.readouterr().out
+    assert "settings" not in before
+    shop.write(".codepicture.toml", 'exclude = ["**/billing.py"]\n')
+    shop.commit("settings")
+    assert main(argv) == 0
+    out = capsys.readouterr().out
+    assert "`shop.billing.calc_total()`" in out
+    assert "codepicture settings differ in this diff; the base's were used" in out
+    shop.write(".codepicture.toml", "nonsense = 1\n")
+    shop.commit("broken settings")
+    assert main(argv) == 0, "settings of the head cannot stop the picture either"
+    assert "the base's were used" in capsys.readouterr().out
+
+
+def test_changed_files_left_out_by_settings_are_listed(
+    shop: GitRepo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    shop.write(".codepicture.toml", 'exclude = ["**/billing.py"]\n')
+    assert main(["diff", str(shop.root), "--base", "main", "--head", "WORKTREE"]) == 0
+    assert "left out by the settings: src/shop/billing.py" in capsys.readouterr().out
+    shop.write(".codepicture.toml", 'languages = ["java"]\nexclude_defaults = false\n')
+    assert main(["diff", str(shop.root), "--base", "main", "--head", "WORKTREE"]) == 0
+    assert "left out by the settings: src/shop/billing.py" in capsys.readouterr().out

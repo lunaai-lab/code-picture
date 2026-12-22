@@ -6,6 +6,7 @@ disk (tracked files plus untracked, non-ignored ones) and the base side from git
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -71,8 +72,19 @@ class Snapshot:
     unreadable: list[str] = field(default_factory=list)
 
 
+def _git_command(windows: bool = os.name == "nt") -> str:
+    """The git to run. Windows also looks in the current folder, so there it is found on PATH."""
+    if not windows:
+        return "git"
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        candidate = Path(entry.strip('"')) / "git.exe"
+        if candidate.is_absolute() and candidate.is_file():
+            return str(candidate)
+    raise GitError("git is not installed or not on PATH")
+
+
 def _run(cwd: Path, args: list[str], stdin: bytes | None = None) -> bytes:
-    command = ["git", "-c", "core.quotePath=false", *args]
+    command = [_git_command(), "-c", "core.quotePath=false", *args]
     try:
         proc = subprocess.run(command, cwd=cwd, input=stdin, capture_output=True, check=False)
     except FileNotFoundError as exc:
@@ -150,24 +162,41 @@ def merge_base(repo: Repo, base: str, head: str) -> str:
         raise GitError(f"{base!r} and {head!r} have no common ancestor") from None
 
 
+def _blob_ids(repo: Repo, commit: str, *paths: str) -> dict[str, str]:
+    """Project-relative path to blob id for the files in a commit (under `paths`, if given)."""
+    args = ["ls-tree", "-r", "-z", commit]
+    if paths or repo.prefix:
+        args += ["--", *(repo.to_repo(path) for path in paths or ("",))]
+    ids: dict[str, str] = {}
+    for entry in _run(repo.root, args).decode("utf-8", "surrogateescape").split("\0"):
+        meta, _, name = entry.partition("\t")
+        if name:
+            _mode, kind, oid = meta.split(" ")
+            if kind == "blob":
+                ids[repo.to_project(name)] = oid
+    return ids
+
+
 def list_files(repo: Repo, commit: str) -> list[str]:
     """Project-relative source paths (every language's extensions) in a commit."""
-    args = ["ls-tree", "-r", "-z", "--name-only", commit]
-    if repo.prefix:
-        args += ["--", repo.prefix]
-    names = _run(repo.root, args).decode("utf-8", "surrogateescape").split("\0")
-    return sorted(repo.to_project(name) for name in names if name.endswith(EXTENSIONS))
+    return sorted(path for path in _blob_ids(repo, commit) if path.endswith(EXTENSIONS))
 
 
 def read_blobs(repo: Repo, commit: str, paths: list[str]) -> Snapshot:
-    """Read many files from one commit with a single `git cat-file --batch`."""
-    snapshot = Snapshot()
-    if not paths:
+    """Read many files from one commit with a single `git cat-file --batch`.
+
+    Files are requested by blob id, never by path: a path may contain a line break, which
+    would read as a second request and shift every later answer.
+    """
+    ids = _blob_ids(repo, commit)
+    snapshot = Snapshot(unreadable=[path for path in paths if path not in ids])
+    wanted = [path for path in paths if path in ids]
+    if not wanted:
         return snapshot
-    request = "".join(f"{commit}:{repo.to_repo(path)}\n" for path in paths)
-    out = _run(repo.root, ["cat-file", "--batch"], request.encode("utf-8", "surrogateescape"))
+    request = "".join(f"{ids[path]}\n" for path in wanted)
+    out = _run(repo.root, ["cat-file", "--batch"], request.encode("ascii"))
     pos = 0
-    for path in paths:
+    for path in wanted:
         end = out.index(b"\n", pos)
         header = out[pos:end].split(b" ")
         pos = end + 1
@@ -178,6 +207,12 @@ def read_blobs(repo: Repo, commit: str, paths: list[str]) -> Snapshot:
         snapshot.files[path] = out[pos : pos + size]
         pos += size + 1
     return snapshot
+
+
+def read_file(repo: Repo, commit: str, path: str) -> bytes | None:
+    """One project-relative file from a commit, or None if it is not there."""
+    oid = _blob_ids(repo, commit, path).get(path)
+    return None if oid is None else _run(repo.root, ["cat-file", "blob", oid])
 
 
 def read_commit(repo: Repo, commit: str) -> Snapshot:
@@ -243,13 +278,23 @@ def _diff_path(line: bytes) -> str | None:
 
 
 def parse_unified_diff(output: bytes) -> dict[str, FileHunks]:
-    """Changed line numbers per repo path from `git diff --unified=0` output."""
+    """Changed line numbers per repo path from `git diff --unified=0` output.
+
+    The lines of a hunk are skipped by count, so file contents that look like diff headers
+    are never read as headers.
+    """
     result: dict[str, FileHunks] = {}
     old_path: str | None = None
     new_path: str | None = None
-    for line in output.splitlines():
-        if line.startswith(b"diff --git "):
+    old_left = new_left = 0
+    for line in output.split(b"\n"):
+        if old_left and line.startswith(b"-"):
+            old_left -= 1
+        elif new_left and line.startswith(b"+"):
+            new_left -= 1
+        elif line.startswith(b"diff --git "):
             old_path = new_path = None
+            old_left = new_left = 0
         elif line.startswith(b"--- "):
             old_path = _diff_path(line)
         elif line.startswith(b"+++ "):
@@ -259,14 +304,14 @@ def parse_unified_diff(output: bytes) -> dict[str, FileHunks]:
             if not match:
                 continue
             old_start, old_count, new_start, new_count = match.groups()
+            old_left = 1 if old_count is None else int(old_count)
+            new_left = 1 if new_count is None else int(new_count)
             if old_path is not None:
                 hunks = result.setdefault(old_path, FileHunks())
-                count = 1 if old_count is None else int(old_count)
-                hunks.old.update(range(int(old_start), int(old_start) + count))
+                hunks.old.update(range(int(old_start), int(old_start) + old_left))
             if new_path is not None:
                 hunks = result.setdefault(new_path, FileHunks())
-                count = 1 if new_count is None else int(new_count)
-                hunks.new.update(range(int(new_start), int(new_start) + count))
+                hunks.new.update(range(int(new_start), int(new_start) + new_left))
     return result
 
 

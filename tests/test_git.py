@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +29,29 @@ def test_git_not_installed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
     monkeypatch.setattr(subprocess, "run", boom)
     with pytest.raises(git.GitError, match="not installed"):
         git.open_repo(tmp_path)
+
+
+def test_git_comes_from_path_on_windows(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    (tmp_path / "bin").mkdir()
+    for folder in (tmp_path, tmp_path / "bin"):
+        (folder / "git.exe").write_bytes(b"")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", os.pathsep.join(["", ".", str(tmp_path / "bin")]))
+    assert git._git_command(windows=True) == str(tmp_path / "bin" / "git.exe")
+    monkeypatch.setenv("PATH", ".")
+    with pytest.raises(git.GitError, match="not installed"):
+        git._git_command(windows=True)
+    assert git._git_command(windows=False) == "git"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows looks in the current folder")
+def test_git_in_the_current_folder_is_not_run(
+    repo: GitRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = Path(os.environ["SYSTEMROOT"]) / "System32" / "where.exe"
+    (repo.root / "git.exe").write_bytes(other.read_bytes())
+    monkeypatch.chdir(repo.root)
+    assert git.open_repo(Path()).prefix == ""
 
 
 def test_subfolder_prefix(repo: GitRepo) -> None:
@@ -189,3 +214,55 @@ def test_run_without_stderr(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     monkeypatch.setattr(subprocess, "run", fake)
     with pytest.raises(git.GitError, match="exit 3"):
         git._run(tmp_path, ["status"])
+
+
+def test_file_contents_that_look_like_headers_are_not_headers() -> None:
+    output = b"""diff --git a/x.py b/x.py
+--- a/x.py
++++ b/x.py
+@@ -1 +1,2 @@
+--- a/other.py
++++ b/other.py
++a\r+++ b/third.py
+@@ -9,0 +11 @@
++b
+\\ No newline at end of file
+"""
+    result = git.parse_unified_diff(output)
+    assert set(result) == {"x.py"}
+    assert result["x.py"].old == {1}
+    assert result["x.py"].new == {1, 2, 11}
+
+
+def test_blobs_are_read_by_id_not_by_path(repo: GitRepo, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo.write("a.py", "a = 1\n")
+    repo.write("b.py", "b = 1\n")
+    commit = repo.commit()
+    project = git.open_repo(repo.root)
+    real, requests = git._run, []
+
+    def spy(cwd: Path, args: list[str], stdin: bytes | None = None) -> bytes:
+        requests.append(stdin)
+        return real(cwd, args, stdin)
+
+    monkeypatch.setattr(git, "_run", spy)
+    assert git.read_commit(project, commit).files == {"a.py": b"a = 1\n", "b.py": b"b = 1\n"}
+    ids = repo.git("rev-parse", "HEAD:a.py", "HEAD:b.py").split()
+    assert requests[-1] == "".join(f"{oid}\n" for oid in ids).encode()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no line breaks in file names")
+def test_line_break_in_a_path_does_not_shift_contents(repo: GitRepo) -> None:
+    repo.write("a\nb.py", "a = 1\n")
+    repo.write("c.py", "c = 1\n")
+    commit = repo.commit()
+    snapshot = git.read_commit(git.open_repo(repo.root), commit)
+    assert snapshot.files == {"a\nb.py": b"a = 1\n", "c.py": b"c = 1\n"}
+
+
+def test_read_file_from_commit(repo: GitRepo) -> None:
+    repo.write("pkg/pyproject.toml", "x = 1\n")
+    commit = repo.commit()
+    project = git.open_repo(repo.root / "pkg")
+    assert git.read_file(project, commit, "pyproject.toml") == b"x = 1\n"
+    assert git.read_file(project, commit, "missing.toml") is None

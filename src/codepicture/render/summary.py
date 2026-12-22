@@ -6,7 +6,10 @@ say "what changed and what it affects" without reading the Mermaid.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from codepicture.models import ChangeStatus, View
+from codepicture.textsafe import clean_name
 
 _LIMIT = 8
 
@@ -22,14 +25,17 @@ def _name(label: str, group: str, sid: str = "") -> str:
     return f"{group}.{label}"
 
 
-def _join(names: list[str]) -> str:
-    shown = ", ".join(names[:_LIMIT])
+def _join(quote: Callable[[str], str], names: list[str]) -> str:
+    shown = ", ".join(quote(name) for name in names[:_LIMIT])
     extra = len(names) - _LIMIT
     return f"{shown}, and {extra} more" if extra > 0 else shown
 
 
-def impact_lines(view: View) -> list[str]:
-    """Changed, affected-caller and callee lines for a diff view; empty for a map."""
+def impact_lines(view: View, quote: Callable[[str], str] = clean_name) -> list[str]:
+    """Changed, affected-caller and callee lines for a diff view; empty for a map.
+
+    `quote` makes repository text safe for the output format.
+    """
     if view.kind != "diff":
         return []
     if view.empty_message:
@@ -53,17 +59,17 @@ def impact_lines(view: View) -> list[str]:
         elif role == "callee":
             callees.append(name)
     lines = [
-        f"{status.value.capitalize()} ({len(names)}): {_join(names)}"
+        f"{status.value.capitalize()} ({len(names)}): {_join(quote, names)}"
         for status in (ChangeStatus.CHANGED, ChangeStatus.ADDED, ChangeStatus.DELETED)
         if (names := by_status.get(status))
     ]
     if callers:
-        lines.append(f"Affected callers ({len(callers)}): {_join(callers)}")
+        lines.append(f"Affected callers ({len(callers)}): {_join(quote, callers)}")
     if callees:
-        lines.append(f"Calls into ({len(callees)}): {_join(callees)}")
+        lines.append(f"Calls into ({len(callees)}): {_join(quote, callees)}")
     broken = _unchanged_callers_of_deleted(view)
     if broken:
-        lines.append(f"Unchanged callers of deleted code ({len(broken)}): {_join(broken)}")
+        lines.append(f"Unchanged callers of deleted code ({len(broken)}): {_join(quote, broken)}")
     return lines
 
 

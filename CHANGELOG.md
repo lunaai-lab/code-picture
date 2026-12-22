@@ -8,6 +8,11 @@ when one exists for that version.
 
 ## Unreleased
 
+- The GitHub Action installs the release wheel, checked against a SHA-256 in the workflow, and
+  the parsers from a hash list inside that wheel; it no longer builds from source, and runs pip
+  outside the checkout in isolated mode. `codepicture install-action` writes the hash (from
+  pip's install record, or `--sha256`), updates an unedited v0.12 workflow, and accepts only
+  release tags from v0.13.0 for `--ref`; commit SHAs are no longer accepted.
 - Text from the analysed repository is shown as inert, visible text in every output (ADR 0009):
   names in the PR comment are code spans, labels cannot carry Mermaid syntax, and hidden
   characters (zero-width, bidirectional, tag, terminal control) appear as visible escapes.

@@ -28,3 +28,13 @@ def test_comment_job_runs_no_pr_code() -> None:
     assert "actions/checkout" not in comment_job
     assert "codepicture diff" not in comment_job
     assert "pull_request_target" not in text
+
+
+def test_example_installs_only_checked_files() -> None:
+    text = (ROOT / "examples" / "workflows" / "codepicture.yml").read_text(encoding="utf-8")
+    pips = [line.strip() for line in text.splitlines() if " pip install" in line]
+    assert len(pips) == 2 and "git+" not in text
+    assert "--no-index --no-deps" in pips[0] and "--require-hashes" in pips[1]
+    assert all(line.startswith("python -I -m pip") for line in pips)
+    checked = text.index("sha256sum --strict --check")
+    assert text.index('cd "$RUNNER_TEMP"') < checked < text.index("pip install")

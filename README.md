@@ -428,7 +428,7 @@ codepicture diff PATH --head WORKTREE           # committed + uncommitted work v
 codepicture diff PATH --base HEAD --head WORKTREE   # only uncommitted changes
 codepicture map  PATH                           # repo map
 codepicture install-skill [--agent claude|copilot|gemini|antigravity|all] [--scope user|project]  # install /code-picture
-codepicture install-action [PATH] [--ref REF] [--force]  # add the GitHub Action workflow to a repo
+codepicture install-action [PATH] [--ref TAG] [--sha256 HASH] [--force]  # add the GitHub Action workflow to a repo
 codepicture help [COMMAND]                      # version, commands, usage; or one command's options
 codepicture --version
 
@@ -528,18 +528,22 @@ exclude_defaults = true         # built-in excludes per language, such as **/tar
 ### GitHub Action
 
 Run `codepicture install-action` in your repo, or say yes when the installer asks. It writes
-`.github/workflows/codepicture.yml`, pinned to the release you have installed
-(`--ref` pins another tag or a commit SHA); commit and push the file to turn the Action on.
-Run it again after an upgrade to move the pin. A workflow you edited, or pinned to a commit
-SHA, is only replaced with `--force`. By hand: copy
+`.github/workflows/codepicture.yml`, pinned to the release you have installed and the SHA-256
+of its wheel; commit and push the file to turn the Action on. Run it again after an upgrade to
+move the pin. A workflow you edited is only replaced with `--force`. To pin another release,
+pass `--ref vX.Y.Z --sha256 HASH`, with the wheel's line from the `SHA256SUMS` file inside that
+release's archive. By hand: copy
 [examples/workflows/codepicture.yml](examples/workflows/codepicture.yml) there and set
-`CODEPICTURE_REF`. This repo runs the same workflow on its own PRs
+`CODEPICTURE_REF` and `CODEPICTURE_SHA256`. This repo runs the same workflow on its own PRs
 ([.github/workflows/codepicture.yml](.github/workflows/codepicture.yml)), installed from the PR.
 
 - **Two jobs:** `picture` checks out the PR with a read-only token, runs
   `codepicture diff --format html` and `--format comment --artifact-url ...`, and uploads both.
   `comment` has `pull-requests: write`, runs no PR code, and only upserts `comment.md` with
   `actions/github-script`. Fork PRs get no comment (their token is read-only).
+- **Install:** the release wheel is checked against the pinned SHA-256, and the Java, C# and
+  Rust parsers against the hash list inside that wheel, before anything is installed. Nothing
+  is built from source, and a mismatch stops the job.
 - **Trigger:** `pull_request` on every PR that touches Python, Java, C# or Rust files, with
   `paths: ['**.py', '**.java', '**.cs', '**.rs']`.
   (`*.py` would only match files at the repo root, because `*` does not match `/`.)

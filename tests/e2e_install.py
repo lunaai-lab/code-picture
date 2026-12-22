@@ -91,7 +91,11 @@ def main() -> int:
         launcher = bin_dir / ("codepicture.cmd" if WINDOWS else "codepicture")
         before = user_path()
 
-        proc = run(wrapper("--wheel", str(staged / wheel.name), *where))
+        start = tmp / "start"  # the installer ignores Python files where it is started
+        start.mkdir()
+        for name in ("venv.py", "pip.py", "ensurepip.py", "json.py"):
+            (start / name).write_text("raise SystemExit('shadowed')\n")
+        proc = run(wrapper("--wheel", str(staged / wheel.name), *where), cwd=start)
         check(proc.returncode == 0, "install through the wrapper")
         check("checksum not verified" not in proc.stdout, "wheel checked against SHA256SUMS")
         check(launcher.is_file(), f"launcher at {launcher}")

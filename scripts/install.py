@@ -208,6 +208,12 @@ def path_remove(value: str, directory: Path, sep: str = os.pathsep) -> str:
     return sep.join(p for p in value.split(sep) if not p or _norm(p) != want)
 
 
+def windows_powershell(environ: Mapping[str, str]) -> str:
+    """Full path: Windows would look for a bare name in the current folder first."""
+    root = environ.get("SYSTEMROOT") or r"C:\Windows"
+    return rf"{root}\System32\WindowsPowerShell\v1.0\powershell.exe"
+
+
 class UserPath:
     """The user's persistent PATH. Only Windows has one this script edits (HKCU\\Environment)."""
 
@@ -242,7 +248,13 @@ if sys.platform == "win32":  # pragma: no cover - exercised by the Windows end-t
             )
             with contextlib.suppress(OSError, subprocess.SubprocessError):
                 subprocess.run(
-                    ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                    [
+                        windows_powershell(os.environ),
+                        "-NoProfile",
+                        "-NonInteractive",
+                        "-Command",
+                        script,
+                    ],
                     capture_output=True,
                     timeout=30,
                     check=False,
@@ -624,11 +636,11 @@ def build_venv(
     home.mkdir(parents=True, exist_ok=True)
     venv = Path(tempfile.mkdtemp(prefix=f"venv-{package.version}-", dir=home))
     try:
-        proc = runner([python, "-m", "venv", str(venv)])
+        proc = runner([python, "-I", "-m", "venv", str(venv)])
         if proc.returncode != 0:
             raise _fail("creating the virtual environment", proc)
         py = str(venv_python(venv, windows))
-        pip = [py, "-m", "pip", "install", "--no-index", "--no-deps", "--no-input"]
+        pip = [py, "-I", "-m", "pip", "install", "--no-index", "--no-deps", "--no-input"]
         proc = runner([*pip, "--disable-pip-version-check", "--quiet", str(package.path)])
         if proc.returncode != 0:
             raise _fail("pip install", proc)
@@ -637,7 +649,16 @@ def build_venv(
             reqs.write_text(extras, encoding="utf-8")
             locked = ["--require-hashes", "--only-binary", ":all:", "--no-deps", "--no-input"]
             proc = runner(
-                [py, "-m", "pip", "install", *locked, "--disable-pip-version-check", "--quiet"]
+                [
+                    py,
+                    "-I",
+                    "-m",
+                    "pip",
+                    "install",
+                    *locked,
+                    "--disable-pip-version-check",
+                    "--quiet",
+                ]
                 + ["-r", str(reqs)]
             )
             if proc.returncode != 0:

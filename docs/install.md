@@ -159,6 +159,8 @@ commit and push it yourself to turn the Action on.
   (enforced in code). With `--extras`, pip downloads the locked tree-sitter wheels from PyPI
   or your configured index, hash-checked. This is an explicit opt-in command; the CLI itself
   still makes no network calls.
+- The installer runs Python in isolated mode (`-I`) at every step, so files in the folder you
+  start it from are never loaded. On Windows it calls PowerShell by its full path.
 - `SHA256SUMS` comes from the same release, so the check catches corrupted or truncated
   downloads, not a compromised release. To check provenance as well, verify the archive with
   `gh attestation verify codepicture-X.Y.Z.zip --repo lunacloud-ai-dev/code-picture` before you

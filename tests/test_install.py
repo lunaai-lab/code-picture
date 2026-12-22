@@ -115,10 +115,10 @@ class FakeRunner:
             if self.fail_step == "action":
                 return subprocess.CompletedProcess(cmd, 2, "", "workflow was edited")
             return subprocess.CompletedProcess(cmd, 0, "codepicture: added workflow\n", "")
-        if cmd[1:3] == ["-m", "venv"]:
+        if cmd[1:4] == ["-I", "-m", "venv"]:
             if self.fail_step == "venv":
                 return subprocess.CompletedProcess(cmd, 1, "", "ensurepip is not available")
-            py = install.venv_python(Path(cmd[3]), self.windows)
+            py = install.venv_python(Path(cmd[4]), self.windows)
             py.parent.mkdir(parents=True)
             py.write_text("python")
             return subprocess.CompletedProcess(cmd, 0, "", "")
@@ -566,6 +566,21 @@ def test_failed_steps_leave_nothing(
     assert message in capsys.readouterr().err
     assert list((tmp_path / "home").glob("venv-*")) == []
     assert not (tmp_path / "bin").exists()
+
+
+def test_python_steps_run_isolated(tmp_path: Path) -> None:
+    """Files in the folder the installer is started from never take part (`-I`)."""
+    wheel = make_wheel(tmp_path, "1.0.0")
+    runner = FakeRunner(False)
+    assert fake_main(tmp_path, ["--wheel", str(wheel)], runner=runner) == 0
+    assert len(runner.calls) >= 3
+    assert all(cmd[1] == "-I" for cmd in runner.calls)
+
+
+def test_powershell_is_a_full_path() -> None:
+    tail = r"\System32\WindowsPowerShell\v1.0\powershell.exe"
+    assert install.windows_powershell({"SYSTEMROOT": r"D:\Win"}) == r"D:\Win" + tail
+    assert install.windows_powershell({}) == r"C:\Windows" + tail
 
 
 def test_wrong_version_output_is_rejected(

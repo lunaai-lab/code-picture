@@ -28,6 +28,8 @@ when one exists for that version.
   `--quiet` or `--upgrade`. New command `codepicture install-action [PATH] [--ref REF] [--force]`
   writes `.github/workflows/codepicture.yml` pinned to the installed release, moves an older
   release pin, and keeps an edited workflow unless `--force` is given.
+- `install.py` runs every Python step in isolated mode (`-I`) and calls PowerShell by its full
+  path, so files in the folder it is started from are never used.
 - The repository moved to `lunacloud-ai-dev/code-picture`: README, project site
   (`https://lunacloud-ai-dev.github.io/code-picture/`), install guide, release-archive README,
   `/code-picture` skill, example workflow and `install.py` (`--upgrade`/`--version` downloads)

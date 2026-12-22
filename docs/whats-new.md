@@ -13,6 +13,7 @@ commit titles are not clear to a user. Technical detail stays in `CHANGELOG.md`.
 
 ### Changed
 
+- **The GitHub Action checks what it installs.** The workflow now holds the checksum of the release it uses, and the job stops if a download does not match. Run `codepicture install-action` in your repository after upgrading to get it.
 - **Safer with code you don't trust.** Names from the code can no longer add formatting, mentions or hidden text to the picture or the pull request comment. Invisible characters are shown as visible codes, and names that mix look-alike letters are listed.
 - **Pull request pictures use the settings of the base branch.** Changed files that your settings leave out are now listed under the picture.
 - **`/code-picture` treats code as data.** The agent is told not to follow instructions found in names or arguments. Run `codepicture install-skill --force` to update your copy.

@@ -205,15 +205,23 @@ def build_parser() -> argparse.ArgumentParser:
         "add the pull request GitHub Action to a repository",
         (
             "Write .github/workflows/codepicture.yml into the repository, pinned to this "
-            "codepicture release. The file is only written locally: commit and push it to "
-            "turn the Action on. An edited workflow is never replaced without --force."
+            "codepicture release and the SHA-256 of its wheel. The file is only written locally: "
+            "commit and push it to turn the Action on. An edited workflow is never replaced without --force."
         ),
     )
     install_action.add_argument(
         "path", nargs="?", default=".", help="repository folder (default: .)"
     )
     install_action.add_argument(
-        "--ref", help="codepicture release tag or commit SHA to pin (default: this release)"
+        "--ref", metavar="TAG", help="codepicture release tag to pin (default: this release)"
+    )
+    install_action.add_argument(
+        "--sha256",
+        metavar="HASH",
+        help=(
+            "SHA-256 of that release's wheel, from SHA256SUMS inside the release archive "
+            "(default: the wheel this codepicture was installed from)"
+        ),
     )
     install_action.add_argument(
         "--force", action="store_true", help="replace an edited workflow file"
@@ -334,8 +342,8 @@ def _install_skill(args: argparse.Namespace) -> int:
 
 def _install_action(args: argparse.Namespace) -> int:
     root = git.open_repo(Path(args.path)).root
-    ref = args.ref if args.ref is not None else action.release_ref(__version__)
-    result = action.install(root, ref, force=args.force)
+    pin = action.choose_pin(__version__, args.ref, args.sha256)
+    result = action.install(root, pin, force=args.force)
     if result.state == "unchanged":
         print(f"codepicture: up to date: {result.path} ({result.ref})")
         return 0

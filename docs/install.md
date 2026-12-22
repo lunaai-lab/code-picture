@@ -141,10 +141,16 @@ The suggested folder is the git repository you run the installer from, if any. A
 `.github/workflows/codepicture.yml` at the root of that repository. It is a local file: review,
 commit and push it yourself to turn the Action on.
 
+The workflow holds the release tag and the SHA-256 of its wheel, which pip recorded when the
+installer installed it. If that record is missing (some other tools do not write it), or for
+another release, pass `--ref vX.Y.Z --sha256 HASH`: HASH is the wheel's line in the
+`SHA256SUMS` file inside that release's archive. Releases before v0.13.0 cannot be pinned.
+
 - **Never asked** when input or output is not a terminal, when `CI` is set, or with `--quiet`,
   `--upgrade`, `--github-action` or `--no-github-action`, so scripted installs do not wait.
-- **Existing workflow:** the same file is left as is. One that differs only in its
-  `vX.Y.Z` pin gets the new pin. Anything else (edits, a commit SHA) is kept and reported;
+- **Existing workflow:** the same file is left as is. An unedited one for
+  another release, v0.12 included, is updated. Anything else (edits, a commit SHA, another hash
+  for the same release) is kept and reported;
   `codepicture install-action DIR --force` replaces it.
 - **Upgrade** leaves workflows in your repositories alone. Run `codepicture install-action DIR`
   to move one to the version you have.

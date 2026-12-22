@@ -13,7 +13,8 @@ DIST_DIR holds the freshly built wheel. The script then, in a throwaway home fol
      --github-action writes the workflow into a git repository; uninstall leaves it there,
   5. with --network: installs the latest GitHub Release into a second home, and installs the
      unpacked archive with --extras all (hash-checked tree-sitter wheels from PyPI), draws
-     the Java, C# and Rust fixtures with it, and checks that --upgrade --force keeps them,
+     the Java, C# and Rust fixtures with it, and checks that --upgrade --force keeps them;
+     on Linux also runs the workflow's own install step against the built archive,
   6. uninstalls them and checks that no files, launcher or PATH entry are left.
 """
 
@@ -21,9 +22,11 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 import zipfile
 from pathlib import Path
 
@@ -69,6 +72,49 @@ def in_user_path(directory: Path) -> bool:
     return any(
         os.path.normcase(os.path.normpath(p)) == want for p in user_path().split(";") if p.strip()
     )
+
+
+def check_action_install(workflow: Path, archives: Path, version: str, tmp: Path) -> None:
+    """Run the workflow's install step, with `curl` serving the archive that was just built."""
+    text = workflow.read_text(encoding="utf-8")
+    step = text[text.index("- name: Install codepicture") :]
+    step = step[step.index("run: |\n") + len("run: |\n") : step.index("      - name: Draw")]
+    fake = tmp / "fakebin"
+    fake.mkdir()
+    archive = archives / f"codepicture-{version}.zip"
+    (fake / "curl").write_text(f"#!/bin/sh\ncp '{archive}' codepicture.zip\n", encoding="utf-8")
+    (fake / "curl").chmod(0o755)
+    checkout = tmp / "checkout"  # files of a pull request, which the step must not run
+    checkout.mkdir()
+    for name in ("pip.py", "json.py"):
+        (checkout / name).write_text("raise SystemExit('shadowed')\n")
+
+    def install(name: str, sha256: str) -> tuple[subprocess.CompletedProcess[str], Path]:
+        venv, work = tmp / f"{name}-venv", tmp / f"{name}-temp"
+        work.mkdir()
+        run([sys.executable, "-I", "-m", "venv", str(venv)])
+        env = dict(os.environ)
+        env["PATH"] = os.pathsep.join([str(fake), str(venv / "bin"), env["PATH"]])
+        env |= {
+            "RUNNER_TEMP": str(work),
+            "CODEPICTURE_REF": f"v{version}",
+            "CODEPICTURE_SHA256": sha256,
+        }
+        cmd = ["bash", "-e", "-c", textwrap.dedent(step)]
+        proc = subprocess.run(cmd, cwd=checkout, env=env, capture_output=True, text=True)
+        return proc, venv / "bin" / "codepicture"
+
+    found = re.search(r'CODEPICTURE_SHA256: "([0-9a-f]{64})"', text)
+    assert found
+    proc, cli = install("action", found.group(1))
+    check(proc.returncode == 0, f"the Action's install step works {proc.stderr[-500:]}")
+    proc = run([str(cli), "map", str(ROOT / "tests/fixtures/java"), "--format", "mermaid"])
+    check(
+        proc.returncode == 0 and "skipped: install" not in proc.stdout,
+        "the Action's codepicture draws Java",
+    )
+    proc, cli = install("tampered", "0" * 64)
+    check(proc.returncode != 0 and not cli.exists(), "a wheel with another hash is not installed")
 
 
 def main() -> int:
@@ -160,6 +206,12 @@ def main() -> int:
             and f'CODEPICTURE_REF: "v{version}"' in workflow.read_text(encoding="utf-8"),
             "--github-action wrote the workflow, pinned to this version",
         )
+        check(
+            f'CODEPICTURE_SHA256: "{digest}"' in workflow.read_text(encoding="utf-8"),
+            "the workflow holds the SHA-256 of the installed wheel",
+        )
+        if network and sys.platform == "linux":  # the workflow runs on ubuntu-latest
+            check_action_install(workflow, archives, version, tmp)
         proc = run(wrapper("--uninstall", *bundled, folder=bundle))
         check(proc.returncode == 0 and not (tmp / "bhome").exists(), "bundle install uninstalled")
         check(workflow.is_file(), "uninstall leaves the repository's workflow alone")

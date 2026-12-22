@@ -8,6 +8,14 @@ when one exists for that version.
 
 ## Unreleased
 
+## 0.13.0
+
+- The GitHub Action installs the release wheel, checked against a SHA-256 in the workflow, and
+  the parsers from a hash list inside that wheel; it no longer builds from source, and runs pip
+  outside the checkout in isolated mode. `codepicture install-action` writes the hash (from
+  pip's install record, or `--sha256`), updates an unedited v0.12 workflow, and accepts only
+  release tags from v0.13.0 for `--ref`; commit SHAs are no longer accepted.
+
 ## 0.12.2
 
 - `install.py` runs every Python step in isolated mode (`-I`) and calls PowerShell by its full

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from codepicture import git
-from codepicture.config import Config
+from codepicture.config import Config, is_excluded
 from codepicture.denylist import build_denylist
 from codepicture.diff_mapper import build_diff_graph
 from codepicture.graph import build_graph
-from codepicture.languages import selected
+from codepicture.languages import LANGUAGES, selected
 from codepicture.models import Graph, View
 from codepicture.selector import select_diff, select_map
+from codepicture.textsafe import code_span
 
 
 def _graph(snapshot: git.Snapshot, config: Config, denylist: frozenset[str]) -> Graph:
@@ -23,6 +24,22 @@ def _graph(snapshot: git.Snapshot, config: Config, denylist: frozenset[str]) -> 
     )
     graph.skipped = sorted(set(graph.skipped) | set(snapshot.unreadable))
     return graph
+
+
+def _left_out(paths: set[str], config: Config) -> list[str]:
+    """Changed source files that the settings keep out of the picture."""
+    chosen = selected(config.languages)
+    found: list[str] = []
+    for lang in LANGUAGES:
+        defaults = lang.default_excludes if config.exclude_defaults else ()
+        patterns = (*defaults, *config.exclude)
+        found += [
+            path
+            for path in paths
+            if path.endswith(lang.extensions)
+            and (lang not in chosen or is_excluded(path, patterns))
+        ]
+    return sorted(found)
 
 
 def analyse_diff(repo: git.Repo, config: Config, base: str | None, head: str) -> View:
@@ -39,7 +56,7 @@ def analyse_diff(repo: git.Repo, config: Config, base: str | None, head: str) ->
         changed, hunks = git.diff(repo, common, None)
         title = (
             f"Working tree on `{git.short_sha(repo, head_commit)}` "
-            f"(uncommitted changes included) vs `{base_ref}`"
+            f"(uncommitted changes included) vs {code_span(base_ref)}"
         )
     else:
         head_commit = git.resolve_commit(repo, head)
@@ -47,19 +64,21 @@ def analyse_diff(repo: git.Repo, config: Config, base: str | None, head: str) ->
         head_snapshot = git.read_commit(repo, head_commit)
         changed, hunks = git.diff(repo, common, head_commit)
         title = (
-            f"Diagram for `{git.short_sha(repo, head_commit)}` vs `{base_ref}` "
+            f"Diagram for `{git.short_sha(repo, head_commit)}` vs {code_span(base_ref)} "
             f"(merge base `{git.short_sha(repo, common)}`)"
         )
     base_graph = _graph(git.read_commit(repo, common), config, denylist)
     head_graph = _graph(head_snapshot, config, denylist)
     diff_graph = build_diff_graph(base_graph, head_graph, changed, hunks, set(untracked), denylist)
-    return select_diff(
+    view = select_diff(
         diff_graph,
         max_nodes=config.max_nodes,
         depth=config.depth,
         title=title,
         external=config.external,
     )
+    view.left_out = _left_out(changed | set(untracked), config)
+    return view
 
 
 def analyse_map(repo: git.Repo, config: Config) -> View:

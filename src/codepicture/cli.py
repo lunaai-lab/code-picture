@@ -11,13 +11,14 @@ from dataclasses import replace
 from pathlib import Path
 
 from codepicture import __version__, action, git, skill
-from codepicture.config import FORMATS, STYLES, Config, ConfigError, load_config
+from codepicture.config import FORMATS, STYLES, Config, ConfigError, load_config, read_config
 from codepicture.models import View
 from codepicture.pipeline import analyse_diff, analyse_map
 from codepicture.render.comment import render_comment
 from codepicture.render.html import render_html
 from codepicture.render.mermaid import render_mermaid
 from codepicture.render.summary import impact_lines
+from codepicture.textsafe import clean
 
 _EXTENSIONS = {"mermaid": "mmd", "html": "html", "comment": "md"}
 
@@ -347,6 +348,28 @@ def _install_action(args: argparse.Namespace) -> int:
     return 0
 
 
+def _committed_config(repo: git.Repo, args: argparse.Namespace) -> tuple[Config, str]:
+    """Settings for a diff between commits: the base's, so a change cannot hide itself.
+
+    Also returns a footer note when the head has other settings (ADR 0009). Without --base,
+    the `base` setting on disk still picks the base; the title shows which one it was.
+    """
+    if args.base is None:
+        args.base = git.default_base(repo, load_config(repo.project_root).base)
+    base, head = (git.resolve_commit(repo, ref) for ref in (args.base, args.head))
+    config = read_config(lambda name: git.read_file(repo, base, name))
+    try:
+        same = read_config(lambda name: git.read_file(repo, head, name)) == config
+    except ConfigError:
+        same = False
+    return config, "" if same else "codepicture settings differ in this diff; the base's were used"
+
+
+def _error(exc: Exception) -> None:
+    text = " ".join(clean(line) for line in str(exc).splitlines())
+    print(f"codepicture: error: {text}", file=sys.stderr)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -363,7 +386,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "install-action":
             return _install_action(args)
         repo = git.open_repo(Path(args.path))
-        config = load_config(repo.project_root).with_overrides(
+        note = ""
+        if args.command == "diff" and args.head != git.WORKTREE:
+            config, note = _committed_config(repo, args)
+        else:
+            config = load_config(repo.project_root)
+        config = config.with_overrides(
             formats=args.format,
             style=args.style,
             max_nodes=args.max_nodes,
@@ -375,12 +403,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         config = _check_comment(args, config)
         if args.command == "diff":
             view = analyse_diff(repo, config, args.base, args.head)
+            if note:
+                view.notes.append(note)
         else:
             view = analyse_map(repo, config)
     except (ConfigError, skill.SkillError, action.ActionError) as exc:
-        print(f"codepicture: error: {exc}", file=sys.stderr)
+        _error(exc)
         return 2
     except git.GitError as exc:
-        print(f"codepicture: error: {exc}", file=sys.stderr)
+        _error(exc)
         return 1
     return _emit(view, config, args)

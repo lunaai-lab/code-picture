@@ -24,7 +24,7 @@ def test_comment_for_a_pr(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> 
     assert "```mermaid\nflowchart LR\n" in out
     assert "%%" not in out, "no Mermaid comments in the PR comment"
     assert "handDrawn" not in out
-    assert "- Changed (1): shop.billing.calc_total()" in out
+    assert "- Changed (1): `shop.billing.calc_total()`" in out
     assert "_0 calls unresolved_" in out
     assert f"[Download the interactive HTML diagram]({URL})" in out
     assert out.rstrip().endswith("reply with what was missing.")
@@ -102,7 +102,7 @@ def _big_view() -> View:
 
 
 def test_cells_escape_pipes() -> None:
-    assert "`m.g0\\|x()`" in render_comment(_big_view())
+    assert "`m.g0\\u007cx()`" in render_comment(_big_view())
 
 
 def test_falls_back_to_summary_then_footer(monkeypatch: pytest.MonkeyPatch) -> None:

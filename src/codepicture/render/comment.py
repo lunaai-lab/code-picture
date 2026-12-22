@@ -10,6 +10,7 @@ from __future__ import annotations
 from codepicture.models import View
 from codepicture.render.mermaid import render_mermaid
 from codepicture.render.summary import impact_lines
+from codepicture.textsafe import code_span
 
 MARKER = "<!-- codepicture -->"
 MAX_COMMENT = 65_536  # GitHub's limit for a comment body, in characters
@@ -20,7 +21,8 @@ _STATUS_ORDER = {"changed": 0, "added": 1, "deleted": 2, "unchanged": 3}
 
 
 def _cell(text: str) -> str:
-    return text.replace("|", "\\|").replace("\n", " ")
+    """A code span for a table cell. A pipe would end the cell, so it is spelled out."""
+    return code_span(text.replace("|", "\\u007c"))
 
 
 def _overflow_table(view: View) -> list[str]:
@@ -38,7 +40,7 @@ def _overflow_table(view: View) -> list[str]:
         "|---|---|---|---|",
     ]
     lines += [
-        f"| `{_cell(row.label)}` | `{_cell(row.group)}` | {row.status.value} | {row.role} |"
+        f"| {_cell(row.label)} | {_cell(row.group)} | {row.status.value} | {row.role} |"
         for row in rows
     ]
     lines += ["", "</details>"]
@@ -57,8 +59,8 @@ def _artifact(url: str) -> list[str]:
 def render_comment(view: View, *, artifact_url: str = "", labels: bool = True) -> str:
     """Full comment body; falls back to a summary only when over GitHub's size limit."""
     head = [MARKER, "### CodePicture", "", view.title, ""]
-    summary = [f"- {line}" for line in impact_lines(view)]
-    footer = [f"_{' · '.join(view.footer_lines())}_"]
+    summary = [f"- {line}" for line in impact_lines(view, code_span)]
+    footer = [f"_{' · '.join(view.footer_lines(code_span))}_"]
     tail = ["", *_artifact(artifact_url), "", FEEDBACK]
     diagram: list[str] = []
     if not view.empty_message:

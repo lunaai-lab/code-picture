@@ -35,7 +35,10 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install codepicture from this PR (dogfood)
-        run: python -m pip install ".[all]"
+        run: |
+          python -m pip install --require-hashes \
+            -r .github/security/requirements-build.txt -r .github/security/requirements-extras.txt
+          python -m pip install --no-build-isolation --no-deps .
       - name: Draw the HTML diagram
         run: codepicture diff . --base "$BASE_SHA" --head "$HEAD_SHA" --format html --out build/codepicture
       - name: Upload the HTML diagram

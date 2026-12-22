@@ -33,8 +33,20 @@ path = "src/codepicture/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/codepicture"]
 
+# The GitHub Action workflow installs the parsers from this hash list, read out of the wheel.
+[tool.hatch.build.targets.wheel.force-include]
+".github/security/requirements-extras.txt" = "codepicture/assets/requirements-extras.txt"
+
 [tool.hatch.build.targets.sdist]
-include = ["src/codepicture", "tests", "scripts", "README.md", "LICENSE", "CHANGELOG.md"]
+include = [
+    "src/codepicture",
+    "tests",
+    "scripts",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    ".github/security/requirements-extras.txt",
+]
 
 [tool.ruff]
 target-version = "py311"

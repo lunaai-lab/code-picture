@@ -8,11 +8,21 @@ when one exists for that version.
 
 ## Unreleased
 
+## 0.13.0
+
 - The GitHub Action installs the release wheel, checked against a SHA-256 in the workflow, and
   the parsers from a hash list inside that wheel; it no longer builds from source, and runs pip
   outside the checkout in isolated mode. `codepicture install-action` writes the hash (from
   pip's install record, or `--sha256`), updates an unedited v0.12 workflow, and accepts only
   release tags from v0.13.0 for `--ref`; commit SHAs are no longer accepted.
+
+## 0.12.2
+
+- `install.py` runs every Python step in isolated mode (`-I`) and calls PowerShell by its full
+  path, so files in the folder it is started from are never used.
+
+## 0.12.1
+
 - Text from the analysed repository is shown as inert, visible text in every output (ADR 0009):
   names in the PR comment are code spans, labels cannot carry Mermaid syntax, and hidden
   characters (zero-width, bidirectional, tag, terminal control) appear as visible escapes.
@@ -27,24 +37,34 @@ when one exists for that version.
 - Fixed: files with unusual names or contents could be matched to the wrong function, and a
   file name that is not valid UTF-8 stopped the output. On Windows, `git` is taken from `PATH`
   only.
+
+## 0.12.0
+
 - `install.py` asks at the end of an install whether to add the GitHub Action to a repository
   (default no; the current git repository is suggested). `--github-action DIR` and
   `--no-github-action` answer in advance; it never asks without a terminal, in CI, or with
   `--quiet` or `--upgrade`. New command `codepicture install-action [PATH] [--ref REF] [--force]`
   writes `.github/workflows/codepicture.yml` pinned to the installed release, moves an older
   release pin, and keeps an edited workflow unless `--force` is given.
-- `install.py` runs every Python step in isolated mode (`-I`) and calls PowerShell by its full
-  path, so files in the folder it is started from are never used.
+
+## 0.11.1
+
 - The repository moved to `lunacloud-ai-dev/code-picture`: README, project site
   (`https://lunacloud-ai-dev.github.io/code-picture/`), install guide, release-archive README,
   `/code-picture` skill, example workflow and `install.py` (`--upgrade`/`--version` downloads)
   now point there.
+
+## 0.11.0
+
 - External interactions are highlighted in Java, C# and Rust too, with the same six
   categories, icons and colours as Python: JDK/BCL/std network, process, file, database and
   environment APIs and common libraries (OkHttp, Spring, JDBC, Dapper, Npgsql, `reqwest`,
   `sqlx`, ...), resolved through imports, static imports and declared types. Constructors
   that start a program or open a file count (`new ProcessBuilder("git")`,
   `Command::new("git")`, `new FileWriter(..)`); builder methods do not. See ADR 0007.
+
+## 0.10.0
+
 - `codepicture install-skill` now supports **Gemini CLI** (`--agent gemini`:
   `~/.gemini/skills/` or `.gemini/skills/`) and **Google Antigravity** (`--agent antigravity`:
   `~/.gemini/config/skills/` or `.agents/skills/`), reusing the same packaged `SKILL.md`
@@ -52,18 +72,27 @@ when one exists for that version.
   `.claude/skills/` plus `.agents/skills/` for `--scope project` (covering Claude Code,
   Copilot, Gemini CLI and Antigravity without redundant copies). This repo also dogfoods
   `.agents/skills/code-picture/SKILL.md`.
+
+## 0.9.0
+
 - `install.py --extras java,csharp,rust` (or `all`) installs the language parsers into the
   installer's private venv: exact pins from the wheel's metadata, SHA-256 hashes from
   `requirements-extras.txt` (now in every release archive, covered by its `SHA256SUMS`),
   `pip --require-hashes --only-binary :all: --no-deps` from PyPI. `--extras none` removes them,
   `--upgrade` keeps them, and `install.json` records them. The installer CI job installs a
   bundle with `--extras all` and draws the Java, C# and Rust fixtures with it.
+
+## 0.8.0
+
 - External interactions are highlighted: functions that call the network, run an external
   tool, run a shell or script, touch files, a database or environment variables get a
   category icon (🌐 ⚙️ 💻 📄 🗄️ 🔑), and each category gets one coloured node with
   coloured arrows labelled by what is called (`git`, `requests.get`, `$HOME`). The HTML
   adds a legend entry per category and an External interactions table with `file:line`.
   On by default; `--no-external` or `external = false` turns it off. See ADR 0007.
+
+## 0.7.0
+
 - Rust support through the optional `codepicture[rust]` extra (tree-sitter-rust 0.24.2):
   module paths from files (`mod.rs`, `lib.rs`, `main.rs`, workspace crates) and inline `mod`,
   `use` trees with aliases and globs, `crate::`/`self::`/`super::`, `impl` blocks, `Self::`,
@@ -77,6 +106,8 @@ when one exists for that version.
   `**/bin/`, `**/obj/`, `*.Designer.cs`, `*.g.cs`, `*.g.i.cs`, `*.generated.cs`.
 - Shared tree-sitter base (`languages/treesitter.py`) for Java, C# and Rust.
 
+## 0.6.0
+
 - Java support through the optional `codepicture[java]` extra (tree-sitter 0.27.0,
   tree-sitter-java 0.23.5; the core still has no dependencies). Per ADR 0005: file boxes,
   native qualified ids, merged overloads, declared-type resolution, `.java` files skipped
@@ -88,12 +119,16 @@ when one exists for that version.
   Python-specific).
 - Example and dogfood Action workflows also trigger on `**.java` and install `[all]`.
 
+## 0.5.0
+
 - GitHub Action: `--format comment` renders the sticky PR comment (marker, head SHA, `clean`
   Mermaid, impact summary, `<details>` overflow table, footer, artifact link, 👍/👎 prompt,
   summary-only fallback past 65,536 characters) and `--artifact-url URL` links the HTML.
   `--format comment` is an error with `map` or `--head WORKTREE` (skipped when it only comes
   from config). `examples/workflows/codepicture.yml` for pilot repos; this repo dogfoods it.
 - A full-SHA `--base` is shown as a short SHA in the diagram title.
+
+## 0.4.0
 
 - `/code-picture` command for Claude Code, GitHub Copilot CLI and VS Code Copilot Chat: one
   shared agent skill (ADR 0006) that runs `codepicture diff . --head WORKTREE` and shows the
@@ -104,6 +139,8 @@ when one exists for that version.
   on stdout) instead of failing with "needs --out".
 - When files are written, stderr adds an impact summary: changed, added and deleted
   functions, affected callers, callees, and unchanged callers of deleted code.
+
+## 0.3.0
 
 - Release assets are now only `codepicture-X.Y.Z.zip`, `codepicture-X.Y.Z.tar.gz` and
   `SHA256SUMS`. Each archive holds the wheel, the sdist, `install.py`/`install.sh`/

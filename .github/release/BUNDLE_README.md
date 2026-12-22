@@ -49,6 +49,16 @@ python3 -I install.py --extras java,csharp,rust  # or --extras all; --extras non
 Without them those files are skipped, with a hint in the diagram's footer. `--upgrade` keeps
 the extras you chose.
 
+At the end the installer asks whether to add the CodePicture GitHub Action to one of your
+repositories, so its pull requests get a comment with the picture. The default is no. A yes
+writes `.github/workflows/codepicture.yml` in the folder you name; commit and push it to turn
+the Action on. To answer in advance, or in a script:
+
+```bash
+python3 -I install.py --github-action path/to/repo   # or --no-github-action
+codepicture install-action path/to/repo              # any time later
+```
+
 Prefer your own environment? `pip install codepicture-{{VERSION}}-py3-none-any.whl` works too
 (no dependencies).
 
@@ -73,6 +83,9 @@ python3 -I install.py --upgrade                  # downloads and installs the la
 python3 -I install.py --version X.Y.Z            # or a specific release
 ```
 
+A repository with the GitHub Action keeps the version it is pinned to. Run
+`codepicture install-action path/to/repo` after upgrading to move it.
+
 Upgrading downloads the release's `.zip` and `SHA256SUMS` from GitHub Releases and checks the
 zip before installing. It does nothing when you already have that version, and will not move
 to an older version without `--force`. Offline? Unpack a newer archive and run its
@@ -85,7 +98,8 @@ python3 -I install.py --uninstall
 ```
 
 Removes the command, the private environment, the install record and (Windows) the `PATH`
-entry the installer added. Nothing else is touched.
+entry the installer added. Nothing else is touched: to stop the GitHub Action, delete
+`.github/workflows/codepicture.yml` in that repository.
 
 More options (`--home`, `--bin-dir`, `--no-modify-path`, `--quiet`): `python3 install.py --help`.
 

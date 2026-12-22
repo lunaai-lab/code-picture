@@ -8,6 +8,12 @@ when one exists for that version.
 
 ## Unreleased
 
+- `install.py` asks at the end of an install whether to add the GitHub Action to a repository
+  (default no; the current git repository is suggested). `--github-action DIR` and
+  `--no-github-action` answer in advance; it never asks without a terminal, in CI, or with
+  `--quiet` or `--upgrade`. New command `codepicture install-action [PATH] [--ref REF] [--force]`
+  writes `.github/workflows/codepicture.yml` pinned to the installed release, moves an older
+  release pin, and keeps an edited workflow unless `--force` is given.
 - The repository moved to `lunacloud-ai-dev/code-picture`: README, project site
   (`https://lunacloud-ai-dev.github.io/code-picture/`), install guide, release-archive README,
   `/code-picture` skill, example workflow and `install.py` (`--upgrade`/`--version` downloads)

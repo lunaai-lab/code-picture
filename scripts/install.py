@@ -9,7 +9,13 @@
     python3 install.py --upgrade               move to the latest release (no-op when current)
     python3 install.py --extras java,rust      also install the Java/C#/Rust parsers (any of
                                                java, csharp, rust, all; `none` removes them)
+    python3 install.py --github-action DIR     also add the pull request GitHub Action to the
+                                               git repository in DIR
     python3 install.py --uninstall             remove the CLI, its launcher and its PATH entry
+
+In a terminal, a plain install ends by asking whether to add the GitHub Action to a
+repository. It never asks when input or output is not a terminal, when CI is set, or with
+--quiet, --upgrade, --github-action or --no-github-action.
 
 Options: --home DIR, --bin-dir DIR, --no-modify-path (Windows), --force, --quiet.
 Environment: CODEPICTURE_HOME and CODEPICTURE_BIN_DIR set the defaults for --home and
@@ -41,6 +47,11 @@ Their exact pins come from the codepicture wheel's own metadata (Requires-Dist .
 ships next to the wheel (covered by its SHA256SUMS). pip installs them into the private venv
 with --require-hashes --only-binary :all: --no-deps, so a download that does not match the
 lock is refused and nothing is built from source. --upgrade keeps the recorded extras.
+
+GitHub Action: the installed CLI does the work (`codepicture install-action DIR --ref vX.Y.Z`).
+It writes DIR/.github/workflows/codepicture.yml and nothing else, never replaces an edited
+file, and does not commit or push. The file belongs to that repository, so install.json does
+not record it and --upgrade and --uninstall leave it alone.
 """
 
 from __future__ import annotations
@@ -90,6 +101,7 @@ COMPONENTS = ("cli",)
 
 Fetch = Callable[[str], bytes]
 Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
+Ask = Callable[[str], str]
 
 
 class InstallError(Exception):
@@ -670,6 +682,9 @@ class Context:
     out: Callable[[str], None]
     environ: Mapping[str, str]
     script_dir: Path
+    # Asks the user one question, or None when nobody can answer (see terminal_ask).
+    ask: Ask | None = None
+    cwd: Path = field(default_factory=Path.cwd)
 
 
 def resolve_package(args: argparse.Namespace, ctx: Context, scratch: Path) -> Package:
@@ -680,6 +695,74 @@ def resolve_package(args: argparse.Namespace, ctx: Context, scratch: Path) -> Pa
         if bundled is not None:
             return local_wheel(bundled, None)
     return fetch_release(args.version, scratch, ctx.fetch)
+
+
+# ---- GitHub Action --------------------------------------------------------------------------------
+
+
+def terminal_ask(environ: Mapping[str, str]) -> Ask | None:
+    """input() when a person is at the terminal; None for CI, pipes and redirects."""
+    if environ.get("CI"):
+        return None
+    for stream in (sys.stdin, sys.stdout):
+        if stream is None or not stream.isatty():
+            return None
+    return input
+
+
+def enclosing_repo(folder: Path) -> Path | None:
+    """The git repository folder is in, if any (`.git` is a file in worktrees)."""
+    return next((d for d in (folder, *folder.parents) if (d / ".git").exists()), None)
+
+
+def ask_action_repo(ctx: Context) -> str | None:
+    """Offer the GitHub Action; the chosen repository folder, or None for no."""
+    if ctx.ask is None:
+        return None
+    try:
+        answer = ctx.ask(
+            "\nAdd the CodePicture GitHub Action to a repository, so its pull requests get a "
+            "picture? [y/N] "
+        )
+        if answer.strip().lower() not in ("y", "yes"):
+            return None
+        default = enclosing_repo(ctx.cwd)
+        shown = f" [{default}]" if default else " (empty to skip)"
+        folder = ctx.ask(f"Repository folder{shown}: ").strip().strip("\"'")
+    except (EOFError, KeyboardInterrupt):
+        ctx.out("")
+        return None
+    return folder or (str(default) if default else None)
+
+
+def add_action(args: argparse.Namespace, ctx: Context, venv: Path, version: str) -> None:
+    """Add the GitHub Action where --github-action or the user's answer says, if anywhere."""
+    if args.no_github_action:
+        return
+    folder: str | None = args.github_action
+    if folder is None and (args.upgrade or ctx.ask is None):
+        return
+    cli = [str(venv_python(venv, ctx.windows)), "-I", "-m", PACKAGE, "install-action"]
+    if ctx.runner([*cli, "--help"]).returncode != 0:  # --version can install an older release
+        if folder is not None:
+            raise InstallError(
+                f"codepicture {version} is installed, but it cannot add the GitHub Action; "
+                "use a newer release"
+            )
+        return
+    if folder is None:
+        folder = ask_action_repo(ctx)
+        if folder is None:
+            ctx.out("No GitHub Action added. Later: codepicture install-action DIR")
+            return
+    target = (ctx.cwd / Path(folder).expanduser()).resolve()
+    proc = ctx.runner([*cli, str(target), "--ref", f"v{version}"])
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise InstallError(
+            f"codepicture {version} is installed, but the GitHub Action was not added:\n{detail}"
+        )
+    ctx.out(proc.stdout.strip())
 
 
 def do_install(args: argparse.Namespace, ctx: Context, *, upgrade: bool) -> int:
@@ -695,6 +778,7 @@ def do_install(args: argparse.Namespace, ctx: Context, *, upgrade: bool) -> int:
         if current is not None and not args.force:
             if package.version == current.version and extras == current.extras:
                 ctx.out(f"codepicture {current.version} is already installed (--force reinstalls)")
+                add_action(args, ctx, Path(current.venv), current.version)
                 return 0
             if upgrade and version_key(package.version) < version_key(current.version):
                 raise UsageError(
@@ -740,6 +824,7 @@ def do_install(args: argparse.Namespace, ctx: Context, *, upgrade: bool) -> int:
         ctx.out(f"Added {ctx.bin_dir} to your user PATH. Open a new terminal to use `codepicture`.")
     elif not on_path:
         ctx.out(f"{ctx.bin_dir} is not on your PATH. Add it, or run {launcher} directly.")
+    add_action(args, ctx, venv, package.version)
     return 0
 
 
@@ -804,6 +889,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="language parsers to add from PyPI, hash-checked: java,csharp,rust or all; "
         "none removes them (default: keep what is installed)",
     )
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument(
+        "--github-action",
+        metavar="DIR",
+        help="also add the pull request GitHub Action to the git repository in DIR",
+    )
+    action.add_argument(
+        "--no-github-action", action="store_true", help="do not ask about the GitHub Action"
+    )
     parser.add_argument("--home", metavar="DIR", help="install folder (env CODEPICTURE_HOME)")
     parser.add_argument(
         "--bin-dir", metavar="DIR", help="launcher folder (env CODEPICTURE_BIN_DIR)"
@@ -827,6 +921,7 @@ def main(
     user_path: UserPath | None = None,
     windows: bool | None = None,
     script_dir: Path | None = None,
+    ask: Ask | None = None,
 ) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -841,6 +936,8 @@ def main(
             raise UsageError("--checksums only goes with --wheel")
         if args.uninstall and (args.version or args.wheel or args.force or args.extras):
             raise UsageError("--uninstall takes no --version, --wheel, --extras or --force")
+        if args.github_action is not None and (args.uninstall or not args.github_action.strip()):
+            raise UsageError("--github-action needs a repository folder and no --uninstall")
         home = Path(args.home) if args.home else default_home(env, win, Path.home())
         home = home.expanduser().resolve()
         bin_dir = (
@@ -858,6 +955,7 @@ def main(
             out=(lambda _msg: None) if args.quiet else print,
             environ=env,
             script_dir=script_dir if script_dir is not None else Path(__file__).resolve().parent,
+            ask=None if args.quiet else ask or terminal_ask(env),
         )
         if args.uninstall:
             return do_uninstall(ctx)

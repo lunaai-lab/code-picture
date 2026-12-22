@@ -115,7 +115,9 @@ Pipeline (`pipeline.py` glues it): **git → parse → resolve → diff-map → 
 - README documents some not-yet-built features by milestone, not version (e.g. SVG/PNG/PDF
   is milestone 7). The Action (milestone 3) is `render/comment.py` + `--format comment`, with
   `examples/workflows/codepicture.yml` and its dogfood twin `.github/workflows/codepicture.yml`
-  (a test keeps them identical apart from the install step). `/code-picture` (milestone 2) ships as
+  (a test keeps them identical apart from the install step). `codepicture install-action`
+  (`action.py`) writes the packaged copy, `src/codepicture/assets/workflow/codepicture.yml`; keep
+  it identical to the example (tested). `install.py` offers it at the end of an install. `/code-picture` (milestone 2) ships as
   `src/codepicture/assets/skill/code-picture/SKILL.md` + `skill.py`; keep the dogfood copies in
   `.claude/skills/code-picture/` and `.agents/skills/code-picture/` identical (a test checks them).
   ADRs' `v0.x` labels map to milestones in order. Check `cli.py` before assuming

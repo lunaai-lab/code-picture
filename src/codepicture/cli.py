@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from codepicture import __version__, git, skill
+from codepicture import __version__, action, git, skill
 from codepicture.config import FORMATS, STYLES, Config, ConfigError, load_config
 from codepicture.models import View
 from codepicture.pipeline import analyse_diff, analyse_map
@@ -198,7 +198,31 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     install.add_argument("--force", action="store_true", help="replace an edited skill file")
-    subparsers = {"diff": diff, "map": map_parser, "install-skill": install}
+    install_action = _new_parser(
+        commands,
+        "install-action",
+        "add the pull request GitHub Action to a repository",
+        (
+            "Write .github/workflows/codepicture.yml into the repository, pinned to this "
+            "codepicture release. The file is only written locally: commit and push it to "
+            "turn the Action on. An edited workflow is never replaced without --force."
+        ),
+    )
+    install_action.add_argument(
+        "path", nargs="?", default=".", help="repository folder (default: .)"
+    )
+    install_action.add_argument(
+        "--ref", help="codepicture release tag or commit SHA to pin (default: this release)"
+    )
+    install_action.add_argument(
+        "--force", action="store_true", help="replace an edited workflow file"
+    )
+    subparsers = {
+        "diff": diff,
+        "map": map_parser,
+        "install-skill": install,
+        "install-action": install_action,
+    }
     help_parser = _new_parser(
         commands,
         "help",
@@ -210,7 +234,7 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         choices=(*subparsers, "help"),
         metavar="COMMAND",
-        help="diff, map or install-skill",
+        help="diff, map, install-skill or install-action",
     )
     subparsers["help"] = help_parser
     parser.epilog = _usage_epilog(subparsers)
@@ -307,6 +331,22 @@ def _install_skill(args: argparse.Namespace) -> int:
     return 0
 
 
+def _install_action(args: argparse.Namespace) -> int:
+    root = git.open_repo(Path(args.path)).root
+    ref = args.ref if args.ref is not None else action.release_ref(__version__)
+    result = action.install(root, ref, force=args.force)
+    if result.state == "unchanged":
+        print(f"codepicture: up to date: {result.path} ({result.ref})")
+        return 0
+    verb = {"added": "added", "replaced": "replaced", "repinned": "updated the version in"}
+    print(f"codepicture: {verb[result.state]} {result.path} (codepicture {result.ref})")
+    print(
+        "codepicture: commit and push this file to turn the Action on; pull requests that "
+        "touch Python, Java, C# or Rust then get a picture."
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -320,6 +360,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "install-skill":
             return _install_skill(args)
+        if args.command == "install-action":
+            return _install_action(args)
         repo = git.open_repo(Path(args.path))
         config = load_config(repo.project_root).with_overrides(
             formats=args.format,
@@ -335,7 +377,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             view = analyse_diff(repo, config, args.base, args.head)
         else:
             view = analyse_map(repo, config)
-    except (ConfigError, skill.SkillError) as exc:
+    except (ConfigError, skill.SkillError, action.ActionError) as exc:
         print(f"codepicture: error: {exc}", file=sys.stderr)
         return 2
     except git.GitError as exc:

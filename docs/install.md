@@ -58,6 +58,8 @@ From a checkout (no wheel next to the script, so it downloads the latest release
 | `--version X.Y.Z` | Download and install that release |
 | `--wheel FILE` | Install a wheel you already have (offline). Checked against `SHA256SUMS` next to it, or `--checksums FILE`; without one it warns that it could not verify |
 | `--extras LIST` | Also install language parsers: any of `java`, `csharp`, `rust`, or `all` (comma-separated). `none` removes them. Without the flag, the extras already installed are kept. Same version with other extras reinstalls without `--force` |
+| `--github-action DIR` | Also add the pull request GitHub Action to the git repository in `DIR`, without asking. See [GitHub Action](#github-action) |
+| `--no-github-action` | Do not ask about the GitHub Action |
 | `--upgrade` | Needs an existing install. No-op when already on that version (and extras); refuses to go back a version without `--force` |
 | `--uninstall` | Removes the launcher, the private venv, the install record and (Windows) the PATH entry it added |
 | `--force` | Reinstall the same version, or downgrade |
@@ -66,7 +68,8 @@ From a checkout (no wheel next to the script, so it downloads the latest release
 | `--quiet` | Print errors only |
 
 Exit codes: `0` ok, `1` install failed (download, checksum, venv or pip), `2` usage error
-(including an extra the release does not offer).
+(including an extra the release does not offer). If the CLI was installed but the GitHub Action
+could not be added, the exit code is `1` and the message says so; the install stays.
 
 ## What it does
 
@@ -124,6 +127,32 @@ same private venv, after the codepicture wheel:
 rebuilds the venv without them. Needs network access to PyPI (or your index) and a platform
 with prebuilt tree-sitter wheels.
 
+## GitHub Action
+
+A plain install in a terminal ends with a question:
+
+```text
+Add the CodePicture GitHub Action to a repository, so its pull requests get a picture? [y/N] y
+Repository folder [/home/me/work/shop]:
+```
+
+The suggested folder is the git repository you run the installer from, if any. A yes runs
+`codepicture install-action DIR --ref vX.Y.Z` with the version just installed, which writes
+`.github/workflows/codepicture.yml` at the root of that repository. It is a local file: review,
+commit and push it yourself to turn the Action on.
+
+- **Never asked** when input or output is not a terminal, when `CI` is set, or with `--quiet`,
+  `--upgrade`, `--github-action` or `--no-github-action`, so scripted installs do not wait.
+- **Existing workflow:** the same file is left as is. One that differs only in its
+  `vX.Y.Z` pin gets the new pin. Anything else (edits, a commit SHA) is kept and reported;
+  `codepicture install-action DIR --force` replaces it.
+- **Upgrade** leaves workflows in your repositories alone. Run `codepicture install-action DIR`
+  to move one to the version you have.
+- **Uninstall** leaves them too: the Action installs its own copy of codepicture on GitHub.
+  Delete the workflow file to stop it. `install.json` does not record repositories.
+- **Older releases** (`--version`) without `install-action` skip the question;
+  `--github-action` with one of them is an error.
+
 ## Safety rules
 
 - `install.py` itself downloads only from `https://github.com/lunacloud-ai-dev/code-picture/releases/`
@@ -152,8 +181,8 @@ recorded venv's Python the way the launcher does.
 `tests/test_install.py` (every OS in the `test` matrix) covers the logic and one real venv
 install. The `installer` CI job runs `tests/e2e_install.py` on Ubuntu, macOS and Windows with
 Python 3.11 and 3.14. It goes through the wrappers with a freshly built wheel, checks the
-Windows PATH entry, builds a release archive and installs from its unpacked folder with no
-arguments, and installs and removes the latest GitHub Release. It also installs the unpacked
-archive with `--extras all` from PyPI, checks that `--upgrade --force` keeps the extras, and
+Windows PATH entry, builds a release archive and installs from its unpacked folder with no wheel
+named, adds the GitHub Action to a throwaway repository, and installs and removes the latest
+GitHub Release. It also installs the unpacked archive with `--extras all` from PyPI, checks that `--upgrade --force` keeps the extras, and
 draws the Java, C# and Rust test fixtures with that install. The release job also installs
 from each unpacked archive before publishing.

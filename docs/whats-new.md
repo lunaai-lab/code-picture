@@ -17,6 +17,7 @@ commit titles are not clear to a user. Technical detail stays in `CHANGELOG.md`.
 
 ### Added
 
+- **The installer offers the GitHub Action.** Answer yes and it adds the pull request workflow to the repository you choose, pinned to your release; commit and push it to turn it on. Already installed? Run `codepicture install-action` in the repository.
 - **External interactions in Java, C# and Rust.** Network calls, external tools, shell scripts, file I/O, databases and environment variables get the same icons and colours as in Python, for example `new ProcessBuilder("git")`, `File.ReadAllText(..)` or `std::env::var("API_TOKEN")`.
 - **`/code-picture` in Gemini CLI and Google Antigravity.** `codepicture install-skill` now installs `/code-picture` for Gemini CLI (`--agent gemini`) and Google Antigravity (`--agent antigravity` — App, CLI, IDE, IDE extensions and Remote Agents) alongside Claude Code and GitHub Copilot. `--scope project` writes `.claude/skills/` and `.agents/skills/` so all four tools discover it.
 - **The installer sets up Java, C# and Rust too.** Run `install.py --extras java,csharp,rust` (or `--extras all`) and the parsers are downloaded and hash-checked for you; `--upgrade` keeps them. No separate `pip install` needed.

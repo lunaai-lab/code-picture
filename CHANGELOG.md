@@ -8,6 +8,17 @@ when one exists for that version.
 
 ## Unreleased
 
+- Values that look like secrets are shown as `***` in labels: string values of names such as
+  `password`, `token` or `api_key`, credentials in URLs and connection strings, and well-known
+  key formats.
+- Uncommitted work (`--head WORKTREE`) and `map` no longer read files through links that leave the
+  repository, or anything that is not a regular file. Files over 10 MB are skipped. Both are
+  listed in the footer.
+- A crafted `exclude` pattern can no longer make a run hang.
+- `install.py --upgrade` and `--uninstall` remove only environments the installer made, even when
+  `--home` names a folder with other `venv-*` folders.
+- Added `SECURITY.md` with how to report a vulnerability.
+
 ## 0.13.0
 
 - The GitHub Action installs the release wheel, checked against a SHA-256 in the workflow, and

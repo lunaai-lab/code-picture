@@ -4,6 +4,7 @@ Fails (exit 1) when a workflow:
   - pins an external action to anything but a full 40-hex commit SHA;
   - uses pull_request_target (runs untrusted PR code with secrets);
   - has no top-level `permissions:` block (default token scope is too broad);
+  - grants `permissions: write-all`, at the top or in a job;
   - runs actions/checkout without `persist-credentials: false`.
 
 Line-based on purpose: the workflows in this repo use a small, regular YAML subset.
@@ -26,10 +27,10 @@ TRIGGER = re.compile(
     r"^\s+(push|pull_request|pull_request_target|schedule|workflow_dispatch|merge_group):",
     re.MULTILINE,
 )
-PRT = re.compile(
-    r"^\s*pull_request_target\s*:|\[\s*pull_request_target\s*\]|-\s*pull_request_target\s*$",
-    re.MULTILINE,
-)
+# Anywhere outside a comment, so that no way of writing the trigger slips through.
+PRT = re.compile(r"\bpull_request_target\b")
+WRITE_ALL = re.compile(r"\bpermissions[\"']?\s*:\s*[\"']?write-all\b")
+COMMENT = re.compile(r"(^|\s)#.*$", re.MULTILINE)
 
 
 def _indent(line: str) -> int:
@@ -67,7 +68,10 @@ def check_file(path: Path) -> list[str]:
     lines = text.splitlines()
     problems: list[str] = []
     rel = path.as_posix()
-    if PRT.search(text):
+    code = COMMENT.sub("", text)
+    if WRITE_ALL.search(code):
+        problems.append(f"{rel}: `permissions: write-all` (name the scopes instead)")
+    if PRT.search(code):
         problems.append(f"{rel}: uses pull_request_target (forbidden)")
     if not TOP_PERMISSIONS.search(text) and not _reusable_only(text):
         problems.append(f"{rel}: no top-level `permissions:` block")

@@ -1,11 +1,19 @@
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from codepicture.config import Config, ConfigError, config_from_mapping, is_excluded, load_config
+from codepicture.config import (
+    Config,
+    ConfigError,
+    _Glob,
+    config_from_mapping,
+    is_excluded,
+    load_config,
+)
 
 
 def _write(tmp_path: Path, text: str) -> Path:
@@ -130,6 +138,36 @@ def test_cli_override_is_validated() -> None:
 )
 def test_is_excluded(path: str, patterns: tuple[str, ...], expected: bool) -> None:
     assert is_excluded(path, patterns) is expected
+
+
+@pytest.mark.parametrize(
+    ("pattern", "path", "expected"),
+    [
+        ("**/a/*/**/b?.py", "x/a/y/b1.py", True),
+        ("**/a/*/**/b?.py", "x/a/b1.py", False),
+        ("a/***/b", "a/x/y/b", True),
+        ("**/**/x.py", "x.py", True),
+        ("**/x.py", "ax.py", False),
+        ("a**b", "a/1/b", True),
+        ("*a*", "b/a", False),
+        ("a*", "a\nb", True),
+        ("a?b", "a/b", False),
+        ("a[1].py", "a[1].py", True),
+        ("a.py", "a*py", False),
+    ],
+)
+def test_both_glob_matchers_agree(pattern: str, path: str, expected: bool) -> None:
+    glob = _Glob(pattern)
+    assert (glob._regex.fullmatch(path) is not None) is expected
+    assert glob._match_steps(path) is expected
+
+
+def test_a_crafted_pattern_cannot_hang() -> None:
+    pattern = "**/" + "*a" * 40 + "/x"
+    start = time.monotonic()
+    assert is_excluded("a" * 3000 + ".py", (pattern,)) is False
+    assert is_excluded("a" * 3000 + "/x", (pattern,)) is True
+    assert time.monotonic() - start < 5
 
 
 def test_codepicture_toml_alone(tmp_path: Path) -> None:

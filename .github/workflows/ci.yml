@@ -118,16 +118,23 @@ jobs:
       - name: bandit (advisory)
         continue-on-error: true
         run: bandit -r src scripts -ll -q
-      - name: pip-audit (advisory, CI tools only; runtime dependencies are none)
+      - name: pip-audit (advisory, every lock file)
         continue-on-error: true
-        run: pip-audit -r .github/security/requirements-ci.txt --no-deps --disable-pip
+        run: |
+          status=0
+          for lock in .github/security/requirements-*.txt; do
+            echo "== $lock"
+            pip-audit -r "$lock" --no-deps --disable-pip || status=1
+          done
+          exit $status
       - name: Semgrep (advisory, local rules only, separate venv)
         continue-on-error: true
         env:
           SEMGREP_SEND_METRICS: "off"
         run: |
           python -m venv "$RUNNER_TEMP/semgrep"
-          "$RUNNER_TEMP/semgrep/bin/python" -m pip install --require-hashes -r .github/security/requirements-semgrep.txt
+          # --no-deps: the lock is complete, and overrides two pins of Semgrep (see its .in file).
+          "$RUNNER_TEMP/semgrep/bin/python" -m pip install --no-deps --require-hashes -r .github/security/requirements-semgrep.txt
           "$RUNNER_TEMP/semgrep/bin/semgrep" --config .github/semgrep/ --metrics=off --error src
 
   # scripts/install.py through its wrappers (install.sh, install.ps1) on all three OSes:

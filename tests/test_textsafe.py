@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 
 import pytest
@@ -11,7 +12,14 @@ from codepicture.models import ChangeStatus, View, ViewNode
 from codepicture.render.comment import render_comment
 from codepicture.render.html import render_html
 from codepicture.render.mermaid import escape_label, render_mermaid
-from codepicture.textsafe import MAX_NAME, clean, clean_name, code_span, mixes_alphabets
+from codepicture.textsafe import (
+    MAX_NAME,
+    clean,
+    clean_name,
+    code_span,
+    mask_secrets,
+    mixes_alphabets,
+)
 from tests.conftest import GitRepo
 
 
@@ -144,3 +152,52 @@ def test_errors_are_cleaned(repo: GitRepo, capsys: pytest.CaptureFixture[str]) -
     assert main(["map", str(repo.root)]) == 2
     err = capsys.readouterr().err
     assert "a\\u202eb" in err and "\u202e" not in err
+
+
+# Built from parts, so that secret scanners do not report this file.
+STRIPE = "sk_" + "live_" + "4eC39HqLyjWDarjtT1zdp7dc"
+GITHUB = "gh" + "p_" + "a1B2" * 9
+
+
+@pytest.mark.parametrize(
+    ("source", "shown"),
+    [
+        ("user='bob', password='hunter2'", "user='bob', password='***'"),
+        ("key='abc'", "key='***'"),
+        ("{'api_key': 'abc', 'n': 1}", "{'api_key': '***', 'n': 1}"),
+        ('apiKey: "a\\"b", 3', 'apiKey: "***", 3'),
+        ("db_password=b'x'", "db_password=b'***'"),
+        ("auth_token='cut off", "auth_token='***'"),
+        (f"'{STRIPE}'", "'***'"),
+        (f"f'x {GITHUB}'", "f'x ***'"),
+        ("'postgres://bob:pw@host/db'", "'postgres://bob:***@host/db'"),
+        ('"Server=db;Password=pw;Port=1"', '"Server=db;Password=***;Port=1"'),
+        ("'https://x.test/?token=abc&n=1'", "'https://x.test/?token=***&n=1'"),
+        ('"Authorization", "Bearer abcdefgh1234"', '"Authorization", "Bearer ***"'),
+        # ordinary code stays readable
+        ("password=password, token=get_token()", "password=password, token=get_token()"),
+        ("sort_key='name', monkey='x', max_tokens=5", "sort_key='name', monkey='x', max_tokens=5"),
+        ("password=''", "password=''"),
+        ("'http://host:80/a@b'", "'http://host:80/a@b'"),
+    ],
+)
+def test_mask_secrets(source: str, shown: str) -> None:
+    assert mask_secrets(source) == shown
+
+
+def test_mask_secrets_is_fast_on_long_input() -> None:
+    start = time.monotonic()
+    for part in ("token", "key='", "password=", "://a:", "eyJ", "'\\", ";a"):
+        mask_secrets(part * 200_000)
+    assert time.monotonic() - start < 5
+
+
+def test_secrets_do_not_reach_labels(repo: GitRepo, capsys: pytest.CaptureFixture[str]) -> None:
+    repo.write("a.py", "def pay(key, n):\n    pass\n")
+    repo.commit()
+    repo.write(
+        "a.py", f"def pay(key, n):\n    pass\n\n\ndef f():\n    pay('{STRIPE}', key='pw1')\n"
+    )
+    assert main(["diff", str(repo.root), "--head", "WORKTREE", "--base", "HEAD"]) == 0
+    out = capsys.readouterr().out
+    assert "key='***'" in out and STRIPE[:12] not in out and "pw1" not in out

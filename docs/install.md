@@ -173,8 +173,10 @@ another release, pass `--ref vX.Y.Z --sha256 HASH`: HASH is the wheel's line in 
   unpack it and install from its folder.
 - A launcher is overwritten or removed only if it carries the installer's marker line; any
   other `codepicture` file in the bin folder is left alone and reported.
-- Uninstall deletes only what the installer created (`venv-*`, `install.json`, the Windows
-  `bin` folder when empty, then the home folder when empty).
+- Upgrade and uninstall delete only what the installer created. In the home folder that is the
+  venv named in `install.json` and leftover `venv-X.Y.Z-<id>` folders that hold codepicture.
+  Uninstall also removes `install.json`, then the Windows `bin` folder and the home folder if
+  they are empty.
 - The `.cmd` launcher passes arguments through `cmd.exe`, which expands `%VAR%` in them.
   Normal `codepicture` arguments are unaffected.
 

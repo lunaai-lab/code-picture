@@ -112,3 +112,55 @@ def mixes_alphabets(name: str) -> bool:
             elif latin and all(char in _LOOKALIKES for char in run):
                 return True
     return False
+
+
+_SECRET_WINDOW = 2000  # characters looked at; labels show far fewer
+_SECRET_NAME = (
+    r"(?:passw(?:or)?d|passphrase|pwd|secret|token|credential|\bkey\b"
+    r"|(?:api|access|private|signing|encryption)_?key)"
+)
+_SECRETS = [
+    # `password="..."`, `"token": "..."`, `apiKey: "..."`, whatever the value looks like
+    (
+        re.compile(
+            _SECRET_NAME + r"""(\w{0,40}["']?\s{0,3}(?:==?|:|=>)\s{0,3}[A-Za-z@$&]{0,3})"""
+            r"""(["'])(?:\\.|(?!\2).)+(?:\2|$)""",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        None,
+    ),
+    # `...;Password=...;` in a connection string, `?token=...` in a URL
+    (re.compile(rf"""([;&?"']\s?\w{{0,20}}{_SECRET_NAME}=)[^;&"'\s]+""", re.IGNORECASE), r"\1***"),
+    (re.compile(r"(://[^/\s:@]{1,100}:)[^/\s@]{1,200}@"), r"\1***@"),
+    (re.compile(r"\b(Bearer|Basic)\s+[\w.~+/=-]{8,}", re.IGNORECASE), r"\1 ***"),
+    # Well-known shapes: Stripe, GitHub, GitLab, Slack, AWS, Google, JWT, PEM
+    (
+        re.compile(
+            r"\b(?:[sr]k_(?:live|test)_\w{8,}|gh[pousr]_\w{20,}|github_pat_\w{20,}"
+            r"|glpat-[\w-]{15,}|xox[abeprs]-[\w-]{8,}|A[KS]IA[0-9A-Z]{16}|AIza[\w-]{30,}"
+            r"|eyJ[\w-]{8,}\.[\w.-]+)"
+        ),
+        "***",
+    ),
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[^\"']*"), "***"),
+]
+
+
+def mask_secrets(source: str) -> str:
+    """A piece of source code with likely secret values replaced by `***`.
+
+    A label is copied into pull request comments and files, where it outlives the code. This
+    is a safety net for common names and shapes, not a secret scanner.
+    """
+    text = source[:_SECRET_WINDOW]
+    for pattern, replacement in _SECRETS:
+        if replacement is None:
+            text = pattern.sub(_mask_literal, text)
+        else:
+            text = pattern.sub(replacement, text)
+    return text
+
+
+def _mask_literal(match: re.Match[str]) -> str:
+    quote = match.group(2)
+    return f"{match.string[match.start() : match.start(2)]}{quote}***{quote}"

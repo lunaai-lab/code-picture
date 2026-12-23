@@ -986,3 +986,31 @@ def test_failed_extras_leave_nothing(
     assert message in capsys.readouterr().err
     assert list((tmp_path / "home").glob("venv-*")) == []
     assert not (tmp_path / "bin").exists()
+
+
+def test_only_our_venvs_are_removed(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    keep = ["venv-myproject", "venv-3.12.1-backends", "venv-1.0.0-linked00"]
+    for name in keep[:2]:
+        (home / name).mkdir(parents=True)
+    leftover = home / "venv-0.9.0-ab12cd_9"
+    for venv in (leftover, tmp_path / "elsewhere"):
+        (venv / "lib" / "python3.13" / "site-packages" / "codepicture").mkdir(parents=True)
+    try:
+        (home / keep[2]).symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    except OSError:  # needs extra rights on Windows
+        keep.pop()
+    runner = FakeRunner(False)
+
+    def go(*argv: str) -> int:
+        return fake_main(tmp_path, list(argv), runner=runner)
+
+    assert go("--wheel", str(make_wheel(tmp_path, "1.0.0"))) == 0
+    first = install.read_manifest(home)
+    assert first is not None and not leftover.exists()
+    assert go("--upgrade", "--wheel", str(make_wheel(tmp_path, "1.1.0"))) == 0
+    second = install.read_manifest(home)
+    assert second is not None and not Path(first.venv).exists() and Path(second.venv).exists()
+    assert go("--uninstall") == 0
+    assert sorted(p.name for p in home.iterdir()) == sorted(keep)
+    assert (tmp_path / "elsewhere" / "lib").is_dir()

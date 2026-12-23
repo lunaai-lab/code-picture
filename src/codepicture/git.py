@@ -15,6 +15,7 @@ from pathlib import Path
 from codepicture.languages import EXTENSIONS
 
 WORKTREE = "WORKTREE"
+MAX_FILE_BYTES = 10_000_000  # larger files are listed as skipped, not parsed
 _HUNK_RE = re.compile(rb"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 _ESCAPES = {
     ord("a"): 7,
@@ -204,7 +205,10 @@ def read_blobs(repo: Repo, commit: str, paths: list[str]) -> Snapshot:
             snapshot.unreadable.append(path)
             continue
         size = int(header[2])
-        snapshot.files[path] = out[pos : pos + size]
+        if size > MAX_FILE_BYTES:
+            snapshot.unreadable.append(path)
+        else:
+            snapshot.files[path] = out[pos : pos + size]
         pos += size + 1
     return snapshot
 
@@ -229,8 +233,10 @@ def read_worktree(repo: Repo, untracked: bool) -> tuple[Snapshot, list[str]]:
     """Tracked source files from disk plus, optionally, untracked non-ignored ones.
 
     Returns the snapshot and the untracked paths. Tracked files missing on disk are left
-    out, so they count as deleted.
+    out, so they count as deleted. Only regular files inside the repository are read: a link
+    can point anywhere, such as at a private file or an endless device.
     """
+    root = repo.root.resolve()
     tracked = _ls_files(repo)
     extra = _ls_files(repo, "--others", "--exclude-standard") if untracked else []
     snapshot = Snapshot()
@@ -239,7 +245,11 @@ def read_worktree(repo: Repo, untracked: bool) -> tuple[Snapshot, list[str]]:
         if not full.exists():
             continue
         try:
-            snapshot.files[path] = full.read_bytes()
+            inside = full.resolve().is_relative_to(root)
+            if inside and full.is_file() and full.stat().st_size <= MAX_FILE_BYTES:
+                snapshot.files[path] = full.read_bytes()
+            else:
+                snapshot.unreadable.append(path)
         except OSError:
             snapshot.unreadable.append(path)
     return snapshot, [path for path in extra if path in snapshot.files]

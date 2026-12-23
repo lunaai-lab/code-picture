@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from codepicture.languages.typed import TypedResolver
 from codepicture.models import ModuleInfo, Symbol
+from codepicture.textsafe import mask_secrets
 
 if TYPE_CHECKING:
     from codepicture.languages import CallResolver
@@ -24,7 +25,7 @@ def text(node: Any) -> str:
 
 
 def short(value: str) -> str:
-    value = " ".join(value.split())
+    value = mask_secrets(" ".join(value.split()))
     return value if len(value) <= ARG_LIMIT else value[: ARG_LIMIT - 3] + "..."
 
 

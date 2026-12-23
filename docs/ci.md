@@ -60,7 +60,7 @@ bumps a version by hand.
    the write permissions and runs no build tools, checks the files again and publishes the GitHub Release
    with exactly three assets: the `.zip`, the `.tar.gz` and `SHA256SUMS`, plus a
    build-provenance attestation. If publishing fails, the unused tag is deleted so a re-run
-   can retry.
+   can retry. A tag rule that forbids deletion stops that: an admin then deletes the tag.
 
 On pull requests, `release-dry-run` runs the same plan and build without tagging and keeps
 the assets as a workflow artifact, so the PR shows which version its merge would release.
@@ -79,8 +79,10 @@ internal repos.
 ## Security guards
 
 - `.github/scripts/check_workflows.py`: every external action pinned to a full commit SHA,
-  no `pull_request_target`, a top-level `permissions:` block, `persist-credentials: false`
-  on every checkout.
+  no `pull_request_target` in any form, a top-level `permissions:` block, never `write-all`,
+  and `persist-credentials: false` on every checkout.
+- Semgrep's lock file replaces two of Semgrep's own pins with patched versions
+  (`.github/security/semgrep-overrides.txt`), so it is installed with `--no-deps`.
 - `.github/scripts/redflag_scan.py`: `eval`/`exec`, `pickle`/`marshal`, `os.system`,
   `shell=True`, string `subprocess` calls, `ctypes`, base64 blobs, URLs to hosts not on
   `HOST_ALLOWLIST`, literal credential paths. Scope: `src/` and `scripts/`, tests excluded.

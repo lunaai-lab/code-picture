@@ -19,6 +19,7 @@ from codepicture.models import (
     Symbol,
     SymbolKind,
 )
+from codepicture.textsafe import mask_secrets
 
 _FuncDef = ast.FunctionDef | ast.AsyncFunctionDef
 _FUNC_TYPES = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -356,6 +357,7 @@ class _Extractor:
 
 
 def _short(text: str, limit: int = 80) -> str:
+    text = mask_secrets(text)
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 

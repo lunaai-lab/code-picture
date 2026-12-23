@@ -1,3 +1,5 @@
 # Semgrep (advisory, local rules only: .github/semgrep/). Never use --config auto (it fetches rules from the registry).
-# Compile: uv pip compile .github/security/requirements-semgrep.in --generate-hashes --python-version 3.13 -o .github/security/requirements-semgrep.txt
+# Semgrep 1.190.0 pins an mcp and a wcmatch with known vulnerabilities, so the overrides file
+# replaces both; install with --no-deps. Drop the overrides once Semgrep's own pins are fixed.
+# Compile: uv pip compile .github/security/requirements-semgrep.in --override .github/security/semgrep-overrides.txt --generate-hashes --python-version 3.13 -o .github/security/requirements-semgrep.txt
 semgrep==1.190.0

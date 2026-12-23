@@ -16,10 +16,10 @@ push to main:  test (matrix) | installer (matrix) | lint | security             
 | `installer` | `tests/e2e_install.py` on Ubuntu, macOS, Windows (Python 3.11, 3.14): builds the wheel, installs it through `install.sh` / `install.ps1`, runs the launcher, upgrades, uninstalls (incl. the Windows PATH entry), then installs and removes the latest GitHub Release | Yes |
 | `lint` | `ruff check`, `ruff format --check`, `mypy` (strict, `src` and `tests`) | Yes |
 | `security` | Workflow guard, red-flag scan, guard tests (see below) | Yes |
-| `security` | bandit, pip-audit, Semgrep (local rules only) | Advisory |
+| `security` | bandit, pip-audit (every lock file), Semgrep (local rules only) | Advisory |
 | `release-dry-run` | Works out the next version, builds wheel + sdist, checks metadata, smoke-installs the wheel and the installer, uploads them as an artifact (PRs only) | Yes |
 | `validate` | The single required check. Fails if any job above failed; on `main` also if one was skipped. | Yes |
-| `release` | Tags and publishes a GitHub Release on every validated merge (main only, after `validate`) | n/a |
+| `release` | Builds with a read-only token, then tags and publishes a GitHub Release on every validated merge (main only, after `validate`) | n/a |
 | `pages` | Renders and publishes the project site with the latest release (main only, after `validate` and `release`; see below) | n/a |
 
 Run the same checks locally:
@@ -52,14 +52,15 @@ bumps a version by hand.
    bump still goes to `1.0.0`, so use `!` only when you mean it.
 3. On `main` the job creates the tag `vX.Y.Z` on the validated commit right away. If GitHub
    has reserved that name (a deleted immutable release), it takes the next patch.
-4. The `release` job stamps the version into `src/codepicture/__init__.py` **in the build
+4. The `build` job (read-only token) stamps the version into `src/codepicture/__init__.py` **in the build
    tree only**, builds the wheel and sdist, and packs them with the install scripts, a
    README (install, use, upgrade, uninstall, known issues) and an inner `SHA256SUMS` into
    `codepicture-X.Y.Z.zip` and `.tar.gz` (`.github/scripts/make_bundle.py`, reproducible).
-   It installs from each unpacked archive as a smoke test, then publishes the GitHub Release
+   It installs from each unpacked archive as a smoke test. The `publish` job, which alone has
+   the write permissions and runs no build tools, checks the files again and publishes the GitHub Release
    with exactly three assets: the `.zip`, the `.tar.gz` and `SHA256SUMS`, plus a
    build-provenance attestation. If publishing fails, the unused tag is deleted so a re-run
-   can retry.
+   can retry. A tag rule that forbids deletion stops that: an admin then deletes the tag.
 
 On pull requests, `release-dry-run` runs the same plan and build without tagging and keeps
 the assets as a workflow artifact, so the PR shows which version its merge would release.
@@ -78,8 +79,10 @@ internal repos.
 ## Security guards
 
 - `.github/scripts/check_workflows.py`: every external action pinned to a full commit SHA,
-  no `pull_request_target`, a top-level `permissions:` block, `persist-credentials: false`
-  on every checkout.
+  no `pull_request_target` in any form, a top-level `permissions:` block, never `write-all`,
+  and `persist-credentials: false` on every checkout.
+- Semgrep's lock file replaces two of Semgrep's own pins with patched versions
+  (`.github/security/semgrep-overrides.txt`), so it is installed with `--no-deps`.
 - `.github/scripts/redflag_scan.py`: `eval`/`exec`, `pickle`/`marshal`, `os.system`,
   `shell=True`, string `subprocess` calls, `ctypes`, base64 blobs, URLs to hosts not on
   `HOST_ALLOWLIST`, literal credential paths. Scope: `src/` and `scripts/`, tests excluded.

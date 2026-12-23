@@ -266,3 +266,32 @@ def test_read_file_from_commit(repo: GitRepo) -> None:
     project = git.open_repo(repo.root / "pkg")
     assert git.read_file(project, commit, "pyproject.toml") == b"x = 1\n"
     assert git.read_file(project, commit, "missing.toml") is None
+
+
+def test_worktree_reads_only_regular_files_inside(repo: GitRepo, tmp_path: Path) -> None:
+    outside = tmp_path / "outside.py"
+    outside.write_text("SECRET = 1\n")
+    repo.write("real.py", "a = 1\n")
+    try:
+        (repo.root / "inside.py").symlink_to("real.py")
+        (repo.root / "leak.py").symlink_to(outside)
+    except OSError:
+        pytest.skip("symlinks need extra rights on this system")
+    wanted = ["leak.py"]
+    if hasattr(os, "mkfifo"):  # reading one would wait forever
+        (repo.root / "zero.py").symlink_to("/dev/zero")
+        os.mkfifo(repo.root / "pipe.py")
+        wanted.append("zero.py")  # git itself does not list the pipe
+    snapshot, _ = git.read_worktree(git.open_repo(repo.root), untracked=True)
+    assert snapshot.files == {"inside.py": b"a = 1\n", "real.py": b"a = 1\n"}
+    assert snapshot.unreadable == wanted
+
+
+def test_large_files_are_skipped(repo: GitRepo, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(git, "MAX_FILE_BYTES", 10)
+    repo.write("big.py", "a = 12345678\n")
+    repo.write("ok.py", "a = 1\n")
+    commit = repo.commit()
+    project = git.open_repo(repo.root)
+    for snapshot in (git.read_commit(project, commit), git.read_worktree(project, True)[0]):
+        assert snapshot.files == {"ok.py": b"a = 1\n"} and snapshot.unreadable == ["big.py"]

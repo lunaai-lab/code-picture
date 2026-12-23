@@ -233,7 +233,7 @@ def test_worktree_mode(shop: GitRepo, capsys: pytest.CaptureFixture[str]) -> Non
     assert "Working tree on `" in out and "(uncommitted changes included) vs `HEAD`" in out
     assert '["tax_rate()"]:::changed' in out
     assert '["preview()"]:::added' in out
-    assert "1 file skipped (could not parse): src/shop/broken.py" in out
+    assert "1 file skipped (could not read or parse): src/shop/broken.py" in out
     assert "legacy_total" not in out
     assert main(["diff", str(shop.root), "--head", "WORKTREE", "--no-untracked"]) == 0
     out = capsys.readouterr().out

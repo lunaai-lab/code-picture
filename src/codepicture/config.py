@@ -177,28 +177,64 @@ def config_from_mapping(section: dict[str, Any]) -> Config:
     return config
 
 
-@lru_cache(maxsize=256)
-def _glob_regex(pattern: str) -> re.Pattern[str]:
-    out: list[str] = []
-    i = 0
-    while i < len(pattern):
-        char = pattern[i]
-        if pattern.startswith("**/", i):
-            out.append("(?:.*/)?")
-            i += 3
-        elif pattern.startswith("**", i):
-            out.append(".*")
-            i += 2
-        elif char == "*":
-            out.append("[^/]*")
-            i += 1
-        elif char == "?":
-            out.append("[^/]")
-            i += 1
-        else:
-            out.append(re.escape(char))
-            i += 1
-    return re.compile("".join(out) + r"\Z")
+# A regex match can take about len(path) ** wildcards steps. Up to this many it is used, as the
+# faster way; above it, the matcher below takes over, whose time does not depend on the pattern
+# that way. A crafted pattern can then not hang a run.
+_REGEX_STEPS = 50_000
+_MANY, _STAR, _DIRS, _ONE = "**", "*", "**/", "?"
+
+
+class _Glob:
+    """One `exclude` pattern. `*` and `?` stay inside a folder, `**` spans folders."""
+
+    def __init__(self, pattern: str) -> None:
+        tokens: list[str] = []
+        for token in re.findall(r"\*\*/|\*\*|.", pattern, re.DOTALL):
+            last = tokens[-1] if tokens else ""
+            if last == _MANY and token in (_MANY, _STAR, _DIRS):
+                continue  # `**` already covers it
+            if token == _MANY:
+                while tokens and tokens[-1] in (_STAR, _DIRS):
+                    tokens.pop()
+            if token != last or token not in (_STAR, _DIRS):
+                tokens.append(token)
+        self.wildcards = sum(token in (_MANY, _STAR, _DIRS) for token in tokens)
+        regex = {_MANY: ".*", _STAR: "[^/]*", _DIRS: "(?:.*/)?", _ONE: "[^/]"}
+        source = "".join(regex.get(token) or re.escape(token) for token in tokens)
+        self._regex = re.compile(source, re.DOTALL)
+        # One bit per token, for `_match_steps`.
+        self._bits: dict[str, int] = {}
+        for index, token in enumerate(tokens):
+            self._bits[token] = self._bits.get(token, 0) | 1 << index
+        self._end = 1 << len(tokens)
+
+    def match(self, path: str) -> bool:
+        if len(path) ** self.wildcards <= _REGEX_STEPS:
+            return self._regex.fullmatch(path) is not None
+        return self._match_steps(path)
+
+    def _match_steps(self, path: str) -> bool:
+        """Follow every way the pattern can match at once: one step per character."""
+        many, star, dirs, one = (self._bits.get(t, 0) for t in (_MANY, _STAR, _DIRS, _ONE))
+
+        def skip_empty(state: int) -> int:
+            """Wildcards may match nothing. `**/` may only do so where it starts."""
+            state |= (state & dirs) << 1
+            return state | (state & (many | star)) << 1
+
+        state = skip_empty(1)
+        for char in path:
+            slash = char == "/"
+            stay = state & (many | dirs | (0 if slash else star))
+            step = state & (self._bits.get(char, 0) if char not in "*?" else 0)
+            step |= state & (dirs if slash else one)
+            state = skip_empty(step << 1) | stay | (stay & (many | star)) << 1
+            if not state:
+                return False
+        return bool(state & self._end)
+
+
+_glob = lru_cache(maxsize=256)(_Glob)
 
 
 def is_excluded(path: str, patterns: tuple[str, ...]) -> bool:
@@ -215,8 +251,8 @@ def is_excluded(path: str, patterns: tuple[str, ...]) -> bool:
         if pattern.endswith("/"):
             pattern += "**"
         if "/" not in pattern:
-            if _glob_regex(pattern).match(name):
+            if _glob(pattern).match(name):
                 return True
-        elif _glob_regex(pattern.lstrip("/")).match(path):
+        elif _glob(pattern.lstrip("/")).match(path):
             return True
     return False

@@ -62,7 +62,7 @@ def sample_view() -> View:
 EXPECTED = """\
 %% codepicture diff: Diagram for `abc1234` vs `main` </script><b>
 %% 1 call unresolved (1 outgoing, 0 potential callers)
-%% 7 files skipped (could not parse): bad0.py, bad1.py, bad2.py, bad3.py, bad4.py, and 2 more
+%% 7 files skipped (could not read or parse): bad0.py, bad1.py, bad2.py, bad3.py, bad4.py, and 2 more
 %% 2 nodes collapsed past the node cap
 flowchart LR
   subgraph g0["api"]

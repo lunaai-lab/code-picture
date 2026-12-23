@@ -85,6 +85,7 @@ MANIFEST_SCHEMA = 1
 # Written into every launcher; --uninstall removes a launcher only when it carries this.
 MARKER = "codepicture launcher, managed by install.py"
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+VENV_RE = re.compile(r"^venv-\d+\.\d+\.\d+-[a-z0-9_]{8}$")  # build_venv's mkdtemp
 WHEEL_RE = re.compile(r"^codepicture-(\d+\.\d+\.\d+)-py3-none-any\.whl$")
 ZIP_RE = re.compile(r"^codepicture-(\d+\.\d+\.\d+)\.zip$")
 # Hash lock for the language extras, shipped in each release archive next to the wheel.
@@ -680,9 +681,26 @@ def build_venv(
     return venv
 
 
-def remove_old_venvs(home: Path, keep: Path) -> None:
+def our_venvs(home: Path, recorded: str | None) -> list[Path]:
+    """The venvs this script made in home: the recorded one, plus leftovers of earlier runs.
+
+    --home can name a folder with other content, so a leftover must have the exact name shape
+    and hold codepicture. Links are never followed.
+    """
+    found = []
     for entry in home.glob("venv-*"):
-        if entry.is_dir() and entry.resolve() != keep.resolve():
+        if entry.is_symlink() or not entry.is_dir():
+            continue
+        packages = [entry / "Lib" / "site-packages", *entry.glob("lib/python*/site-packages")]
+        leftover = VENV_RE.match(entry.name) and any((p / PACKAGE).is_dir() for p in packages)
+        if leftover or (recorded and entry == Path(recorded)):
+            found.append(entry)
+    return found
+
+
+def remove_old_venvs(home: Path, recorded: str | None, keep: Path) -> None:
+    for entry in our_venvs(home, recorded):
+        if entry.resolve() != keep.resolve():
             shutil.rmtree(entry, ignore_errors=True)
 
 
@@ -837,7 +855,7 @@ def do_install(args: argparse.Namespace, ctx: Context, *, upgrade: bool) -> int:
         extras=extras,
     )
     write_manifest(ctx.home, manifest)
-    remove_old_venvs(ctx.home, venv)
+    remove_old_venvs(ctx.home, current.venv if current else None, venv)
     was = f" (was {current.version})" if current and current.version != package.version else ""
     ctx.out(f"Installed codepicture {package.version}{was}{with_extras}: {launcher}")
     on_path = path_contains(ctx.environ.get("PATH", ""), ctx.bin_dir)
@@ -868,8 +886,8 @@ def do_uninstall(ctx: Context) -> int:
             ctx.user_path.set(path_remove(value, Path(manifest.path_added), ";"), kind)
             removed.append(f"{manifest.path_added} from your user PATH")
     if manifest is not None:
-        # Only what this script creates: venvs, the manifest, the Windows bin folder.
-        for entry in ctx.home.glob("venv-*"):
+        # Only what this script created: its venvs, the manifest, the Windows bin folder.
+        for entry in our_venvs(ctx.home, manifest.venv):
             shutil.rmtree(entry, ignore_errors=True)
         (ctx.home / MANIFEST).unlink(missing_ok=True)
         with contextlib.suppress(OSError):

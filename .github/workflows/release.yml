@@ -109,14 +109,16 @@ jobs:
           fi
           out skip false; out version "$version"; out tag "v$version"; out previous "$last"; out bump "$bump"
 
-  release:
+  # Runs third-party build tools, so it only gets a read-only token.
+  build:
     needs: plan
     if: needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     env:
       VERSION: ${{ needs.plan.outputs.version }}
-      TAG: ${{ needs.plan.outputs.tag }}
       PREVIOUS: ${{ needs.plan.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
@@ -215,8 +217,46 @@ jobs:
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
           ls -l dist
 
+      - name: Keep the assets (for the publish job, or to look at after a dry run)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
+        with:
+          name: codepicture-${{ env.VERSION }}${{ !inputs.publish && '-dry-run' || '' }}
+          path: |
+            dist/
+            notes.md
+          if-no-files-found: error
+          overwrite: true # a re-run of this job replaces its earlier files
+
+  # Holds the write permissions of the calling job. Runs no project code and no build tools:
+  # it only checks, attests and uploads the files of the build job.
+  publish:
+    needs: [plan, build]
+    # always(): the unused tag must also be removed when the build failed or was cancelled.
+    if: always() && inputs.publish && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - name: Check the build result
+        env:
+          BUILD: ${{ needs.build.result }}
+        run: |
+          [ "$BUILD" = success ] || { echo "::error::the build job ended with: $BUILD"; exit 1; }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # actions/download-artifact@v8.0.2
+        with:
+          name: codepicture-${{ env.VERSION }}
+
+      - name: Check the asset set and checksums again
+        run: |
+          got=$(cd dist && find . -mindepth 1 | LC_ALL=C sort | tr '\n' ' ')
+          want="./SHA256SUMS ./codepicture-${VERSION}.tar.gz ./codepicture-${VERSION}.zip "
+          [ "$got" = "$want" ] || { echo "::error::unexpected release assets: $got"; exit 1; }
+          (cd dist && sha256sum --strict --check SHA256SUMS)
+
       - name: Attest release assets
-        if: inputs.publish
         # GitHub stores attestations only for public repositories and organization-owned
         # private ones; when it cannot, this step fails, so it must not block the release.
         continue-on-error: true
@@ -224,17 +264,7 @@ jobs:
         with:
           subject-path: dist/*
 
-      - name: Keep the assets (dry run)
-        if: ${{ !inputs.publish }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
-        with:
-          name: codepicture-${{ env.VERSION }}-dry-run
-          path: |
-            dist/
-            notes.md
-
       - name: Publish GitHub Release
-        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -248,7 +278,7 @@ jobs:
       - name: Remove the unused tag if publishing failed
         # The plan job created the tag. Without a release it would block the retry
         # ("HEAD is already released"), and an unreleased tag is safe to delete.
-        if: ${{ !success() && inputs.publish }}
+        if: ${{ !success() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

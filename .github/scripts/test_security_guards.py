@@ -120,8 +120,30 @@ class WorkflowGuardTests(unittest.TestCase):
         self.assertEqual(self._check(text), [])
 
     def test_pull_request_target_is_flagged(self) -> None:
-        text = "on:\n  pull_request_target:\npermissions: {}\n"
-        self.assertTrue(any("pull_request_target" in p for p in self._check(text)))
+        for trigger in (
+            "on:\n  pull_request_target:\n",
+            "on:\n  - pull_request_target\n",
+            "on: pull_request_target\n",
+            "on: [push, pull_request_target]\n",
+            "on: {pull_request_target: {types: [opened]}}\n",
+            '"on":\n  "pull_request_target":\n',
+        ):
+            with self.subTest(trigger):
+                problems = self._check(trigger + "permissions: {}\n")
+                self.assertTrue(any("pull_request_target" in p for p in problems))
+
+    def test_pull_request_target_in_a_comment_is_allowed(self) -> None:
+        text = "# never pull_request_target\non: push # not pull_request_target\npermissions: {}\n"
+        self.assertEqual(self._check(text), [])
+
+    def test_write_all_is_flagged(self) -> None:
+        for text in (
+            "on: push\npermissions: write-all\n",
+            'on: push\npermissions: "write-all"\n',
+            "on: push\npermissions: {}\njobs:\n  a:\n    permissions: write-all\n",
+        ):
+            with self.subTest(text):
+                self.assertTrue(any("write-all" in p for p in self._check(text)))
 
     def test_missing_top_level_permissions_is_flagged(self) -> None:
         self.assertTrue(any("permissions" in p for p in self._check("on: push\njobs: {}\n")))

@@ -270,7 +270,9 @@ class View:
         if self.skipped:
             count = len(self.skipped)
             noun = "file" if count == 1 else "files"
-            lines.append(f"{count} {noun} skipped (could not parse): {_some(self.skipped, quote)}")
+            lines.append(
+                f"{count} {noun} skipped (could not read or parse): {_some(self.skipped, quote)}"
+            )
         if self.left_out:
             count = len(self.left_out)
             noun = "file" if count == 1 else "files"

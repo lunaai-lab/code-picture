@@ -134,6 +134,8 @@ release. Report bugs in [GitHub issues](https://github.com/lunacloud-ai-dev/code
   are made visible or inert, but a name or argument can still contain ordinary words addressed
   to a reviewer or an AI agent. `/code-picture` tells the agent to ignore them; other agents
   that read a picture or PR comment need the same rule.
+- **Secrets in code can still show.** Likely secret values in call arguments are shown as `***`,
+  judged by common names and key formats. Others are drawn as written.
 <!-- known-issues:end -->
 
 ## Problem
